@@ -1,0 +1,29 @@
+[Unit]
+Description=Simple Chatbot Service
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=chatbot
+Group=chatbot
+WorkingDirectory=/opt/simple-chatbot
+Environment="NODE_ENV=production"
+Environment="PORT=3000"
+EnvironmentFile=/opt/simple-chatbot/.env
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=10
+StandardOutput=syslog
+StandardError=syslog
+SyslogIdentifier=chatbot
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/simple-chatbot
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
