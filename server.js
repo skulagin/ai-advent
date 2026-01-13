@@ -29,7 +29,7 @@ if (!process.env.OPENROUTER_API_KEY) {
  */
 app.post('/api/chat', async (req, res) => {
   try {
-    const { message, model } = req.body;
+    const { message, model, systemPrompt } = req.body;
 
     if (!message || typeof message !== 'string') {
       return res.status(400).json({ error: 'Message is required and must be a string' });
@@ -49,14 +49,26 @@ app.post('/api/chat', async (req, res) => {
     };
 
     // Prepare the request body for OpenRouter
+    const messages = [];
+
+    // Add system prompt if provided
+    if (systemPrompt && typeof systemPrompt === 'string' && systemPrompt.trim() !== '') {
+      messages.push({
+        role: 'system',
+        content: systemPrompt
+      });
+      console.log(`Using custom system prompt: ${systemPrompt.substring(0, 50)}...`);
+    }
+
+    // Add user message
+    messages.push({
+      role: 'user',
+      content: message
+    });
+
     const requestBody = {
       model: aiModel,
-      messages: [
-        {
-          role: 'user',
-          content: message
-        }
-      ],
+      messages: messages,
       stream: true, // Enable streaming response
     };
 

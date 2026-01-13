@@ -9,6 +9,7 @@ A clean, minimal chatbot web application similar to ChatGPT, powered by OpenRout
 - **Responsive Design**: Works on both mobile and desktop
 - **Session-based History**: Messages persist during session (clears on refresh)
 - **Multiple Model Support**: Choose from available OpenRouter models
+- **Custom System Prompts**: Define custom instructions for AI behavior
 - **Simple Setup**: Easy to deploy locally or on a VPS
 
 ## Screenshot
@@ -108,6 +109,29 @@ The application supports any model available on OpenRouter. Some recommended fre
 - `meta-llama/llama-3.2-3b-instruct` - Small Llama model
 - `meta-llama/llama-3.2-1b-instruct` - Even smaller Llama model
 - `huggingfaceh4/zephyr-7b-beta` - Good quality for size
+
+### Using System Prompts
+
+The application supports custom system prompts to define the AI's behavior and personality:
+
+**Accessing System Prompt Settings:**
+1. Click the "Settings" button in the top-right corner of the interface
+2. A settings panel will expand below the header
+3. Enter your custom system prompt in the textarea
+
+**System Prompt Examples:**
+- Default: `"You are a helpful AI assistant. Provide clear, concise, and accurate responses."`
+- Creative writer: `"You are a creative writing assistant. Help users brainstorm ideas, write stories, and improve their writing skills."`
+- Technical expert: `"You are a technical expert in software development. Provide detailed, accurate technical answers with code examples when appropriate."`
+- Language tutor: `"You are a language tutor. Help users learn new languages, correct their grammar, and practice conversation."`
+
+**Features:**
+- **Session Persistence**: System prompts are saved during your browsing session
+- **Character Count**: Shows current length with warning indicators
+- **Reset to Default**: One-click reset to the default system prompt
+- **Empty Prompt Handling**: Leave empty to use the default system prompt
+
+The system prompt is sent as a `system` role message to the OpenRouter API, preceding the user's message.
 
 ## Production Deployment
 
@@ -225,9 +249,12 @@ Send a message to the AI and receive a streaming response.
 ```json
 {
   "message": "Your question here",
-  "model": "optional-model-id"
+  "model": "optional-model-id",
+  "systemPrompt": "optional-system-prompt"
 }
 ```
+
+**Note:** The `systemPrompt` parameter is optional. If provided, it will be sent as a `system` role message preceding the user's message. If empty or not provided, no system prompt will be used.
 
 **Response:** Server-Sent Events (SSE) stream with `data: {"content": "text"}` chunks.
 

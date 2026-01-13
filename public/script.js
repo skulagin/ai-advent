@@ -13,10 +13,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const typingIndicator = document.getElementById('typing-indicator');
     const modelSelect = document.getElementById('model-select');
     const modelDisplay = document.getElementById('model-display');
+    const settingsToggle = document.getElementById('settings-toggle');
+    const settingsPanel = document.getElementById('settings-panel');
+    const closeSettingsButton = document.getElementById('close-settings');
+    const saveSettingsButton = document.getElementById('save-settings');
+    const resetPromptButton = document.getElementById('reset-prompt');
+    const systemPromptInput = document.getElementById('system-prompt-input');
+    const systemPromptCharCount = document.getElementById('system-prompt-char-count');
 
     // State
     let isStreaming = false;
     let currentAbortController = null;
+    let isSettingsOpen = false;
+    const DEFAULT_SYSTEM_PROMPT = "You are a helpful AI assistant. Provide clear, concise, and accurate responses.";
+    let currentSystemPrompt = DEFAULT_SYSTEM_PROMPT;
 
     // Auto-resize textarea
     messageInput.addEventListener('input', function() {
@@ -75,8 +85,27 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // Settings toggle button
+    settingsToggle.addEventListener('click', toggleSettings);
+
+    // Close settings button
+    closeSettingsButton.addEventListener('click', closeSettings);
+
+    // Save settings button
+    saveSettingsButton.addEventListener('click', saveSettings);
+
+    // Reset prompt button
+    resetPromptButton.addEventListener('click', resetSystemPrompt);
+
+    // System prompt input event listeners
+    systemPromptInput.addEventListener('input', updateCharCount);
+    systemPromptInput.addEventListener('input', autoResizeTextarea);
+
     // Load available models on startup
     loadAvailableModels();
+
+    // Initialize system prompt
+    initializeSystemPrompt();
 
     /**
      * Add a user message to the chat
@@ -168,6 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const selectedModel = modelSelect.value;
             const requestBody = {
                 message: message,
+                systemPrompt: currentSystemPrompt.trim() === '' ? null : currentSystemPrompt.trim(),
                 ...(selectedModel && { model: selectedModel })
             };
 
@@ -328,11 +358,135 @@ document.addEventListener('DOMContentLoaded', () => {
         return div.innerHTML;
     }
 
+    /**
+     * Toggle settings panel visibility
+     */
+    function toggleSettings() {
+        isSettingsOpen = !isSettingsOpen;
+
+        if (isSettingsOpen) {
+            settingsPanel.classList.remove('hidden');
+            settingsToggle.classList.add('active');
+            // Load current system prompt into input
+            systemPromptInput.value = currentSystemPrompt;
+            updateCharCount();
+            autoResizeTextarea();
+        } else {
+            settingsPanel.classList.add('hidden');
+            settingsToggle.classList.remove('active');
+        }
+    }
+
+    /**
+     * Close settings panel
+     */
+    function closeSettings() {
+        isSettingsOpen = false;
+        settingsPanel.classList.add('hidden');
+        settingsToggle.classList.remove('active');
+    }
+
+    /**
+     * Save settings and close panel
+     */
+    function saveSettings() {
+        const newPrompt = systemPromptInput.value.trim();
+        currentSystemPrompt = newPrompt === '' ? DEFAULT_SYSTEM_PROMPT : newPrompt;
+
+        // Show confirmation
+        addSystemMessage(`System prompt ${newPrompt === '' ? 'reset to default' : 'updated'}.`);
+
+        closeSettings();
+    }
+
+    /**
+     * Reset system prompt to default
+     */
+    function resetSystemPrompt() {
+        systemPromptInput.value = DEFAULT_SYSTEM_PROMPT;
+        updateCharCount();
+        autoResizeTextarea();
+        addSystemMessage('System prompt reset to default.');
+    }
+
+    /**
+     * Update character count for system prompt
+     */
+    function updateCharCount() {
+        const text = systemPromptInput.value;
+        const length = text.length;
+        const maxLength = 1000;
+
+        systemPromptCharCount.textContent = `${length}/${maxLength}`;
+
+        // Update color based on length
+        systemPromptCharCount.classList.remove('warning', 'error');
+        if (length > maxLength * 0.8) {
+            systemPromptCharCount.classList.add('warning');
+        }
+        if (length > maxLength) {
+            systemPromptCharCount.classList.add('error');
+        }
+    }
+
+    /**
+     * Auto-resize textarea for system prompt
+     */
+    function autoResizeTextarea() {
+        systemPromptInput.style.height = 'auto';
+        systemPromptInput.style.height = Math.min(systemPromptInput.scrollHeight, 200) + 'px';
+    }
+
+    /**
+     * Initialize system prompt from session storage or use default
+     */
+    function initializeSystemPrompt() {
+        try {
+            const savedPrompt = sessionStorage.getItem('chatbotSystemPrompt');
+            if (savedPrompt !== null) {
+                currentSystemPrompt = savedPrompt;
+            }
+        } catch (e) {
+            console.error('Error loading system prompt from session storage:', e);
+        }
+
+        // Save to session storage when changed
+        const saveToSession = () => {
+            try {
+                sessionStorage.setItem('chatbotSystemPrompt', currentSystemPrompt);
+            } catch (e) {
+                console.error('Error saving system prompt to session storage:', e);
+            }
+        };
+
+        // Override saveSettings to also save to session storage
+        const originalSaveSettings = saveSettings;
+        saveSettings = function() {
+            const newPrompt = systemPromptInput.value.trim();
+            currentSystemPrompt = newPrompt === '' ? DEFAULT_SYSTEM_PROMPT : newPrompt;
+            saveToSession();
+            addSystemMessage(`System prompt ${newPrompt === '' ? 'reset to default' : 'updated'}.`);
+            closeSettings();
+        };
+
+        // Override resetSystemPrompt to also save to session storage
+        const originalResetSystemPrompt = resetSystemPrompt;
+        resetSystemPrompt = function() {
+            systemPromptInput.value = DEFAULT_SYSTEM_PROMPT;
+            currentSystemPrompt = DEFAULT_SYSTEM_PROMPT;
+            saveToSession();
+            updateCharCount();
+            autoResizeTextarea();
+            addSystemMessage('System prompt reset to default.');
+        };
+    }
+
     // Initialize
     messageInput.focus();
 
     // Add welcome message if chat is empty (except for the initial welcome)
     if (chatMessages.children.length === 1) {
         console.log('Chatbot initialized. Ready to chat!');
+        console.log(`System prompt: ${currentSystemPrompt.substring(0, 50)}${currentSystemPrompt.length > 50 ? '...' : ''}`);
     }
 });
