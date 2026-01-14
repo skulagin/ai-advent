@@ -47,34 +47,49 @@ function formatSystemPrompt(systemPrompt, modelId = null) {
 /**
  * Build complete request body for OpenRouter API
  *
- * Constructs the full request body with system prompt and user message
+ * Constructs the full request body with system prompt and conversation messages
  * in the OpenAI-compatible format.
  *
- * @param {string} userMessage - The user's message
+ * @param {Array} conversationMessages - Array of message objects with role and content
  * @param {string} systemPrompt - The system prompt (optional)
  * @param {string} model - The model identifier
- * @param {Array} conversationHistory - Previous messages (optional, future use)
  * @returns {Object} Complete request body for OpenRouter
  */
-function buildRequestBody(userMessage, systemPrompt = null, model = null, conversationHistory = []) {
+function buildRequestBody(conversationMessages = [], systemPrompt = null, model = null) {
   const messages = [];
 
-  // Add system prompt if provided
+  // Add system prompt if provided (always first)
   const systemMessage = formatSystemPrompt(systemPrompt, model);
   if (systemMessage) {
     messages.push(systemMessage);
   }
 
-  // Add conversation history if provided (for future multi-turn conversations)
-  if (Array.isArray(conversationHistory) && conversationHistory.length > 0) {
-    messages.push(...conversationHistory);
+  // Add conversation messages
+  if (Array.isArray(conversationMessages) && conversationMessages.length > 0) {
+    // Validate and add each message
+    conversationMessages.forEach((msg, index) => {
+      if (!msg.role || !msg.content) {
+        console.warn(`[SystemPromptFormatter] Invalid message at index ${index}:`, msg);
+        return;
+      }
+
+      // Ensure valid roles
+      if (msg.role !== 'user' && msg.role !== 'assistant' && msg.role !== 'system') {
+        console.warn(`[SystemPromptFormatter] Invalid role "${msg.role}" at index ${index}, skipping`);
+        return;
+      }
+
+      messages.push({
+        role: msg.role,
+        content: msg.content
+      });
+    });
   }
 
-  // Add current user message
-  messages.push({
-    role: 'user',
-    content: userMessage
-  });
+  // Validate that we have at least one message
+  if (messages.length === 0 || (messages.length === 1 && messages[0].role === 'system')) {
+    throw new Error('At least one user or assistant message is required');
+  }
 
   // Build request body
   const requestBody = {

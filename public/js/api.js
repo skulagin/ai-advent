@@ -19,22 +19,29 @@ const API = {
 /**
  * Send message to chat API with streaming response
  *
- * @param {string} message - User message
+ * @param {Array} messages - Array of message objects with role and content
  * @param {string|null} systemPrompt - Custom system prompt
  * @param {string|null} model - Model ID
  * @param {Function} onChunk - Callback for each chunk
  * @param {AbortSignal} signal - Abort signal for cancellation
  * @returns {Promise<string>} Complete response text
  */
-export async function sendChatMessage(message, systemPrompt = null, model = null, onChunk = null, signal = null) {
+export async function sendChatMessage(messages, systemPrompt = null, model = null, onChunk = null, signal = null) {
   // Validate input
-  if (!message || typeof message !== 'string' || message.trim() === '') {
-    throw new Error('Message is required and must be a non-empty string');
+  if (!messages || !Array.isArray(messages) || messages.length === 0) {
+    throw new Error('Messages array is required and must not be empty');
+  }
+
+  // Validate each message has role and content
+  for (const msg of messages) {
+    if (!msg.role || !msg.content) {
+      throw new Error('Each message must have role and content properties');
+    }
   }
 
   // Build request body
   const requestBody = {
-    message: message.trim()
+    messages: messages
   };
 
   if (systemPrompt && systemPrompt.trim() !== '') {

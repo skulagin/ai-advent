@@ -140,3 +140,5 @@ Thumbs.db
 # PM2 logs
 pm2.log
 pm2-error.log
+
+update-deploy.sh

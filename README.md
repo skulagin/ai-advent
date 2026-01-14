@@ -1,323 +1,762 @@
 # Simple Chatbot Web Application
 
-A clean, minimal chatbot web application similar to ChatGPT, powered by OpenRouter API. Built with Node.js/Express backend and vanilla HTML/CSS/JavaScript frontend.
+A modern, feature-rich chatbot web application powered by OpenRouter API. Built with a modular Node.js/Express backend and vanilla JavaScript ES6 modules frontend, featuring multi-model support, markdown rendering, and light/dark themes.
 
-## Features
+## ✨ Features
 
-- **Clean Chat Interface**: ChatGPT-like design with message bubbles
-- **Streaming Responses**: Real-time streaming AI responses
-- **Responsive Design**: Works on both mobile and desktop
-- **Session-based History**: Messages persist during session (clears on refresh)
-- **Multiple Model Support**: Choose from available OpenRouter models
-- **Custom System Prompts**: Define custom instructions for AI behavior
-- **Simple Setup**: Easy to deploy locally or on a VPS
+### 🤖 **Multi-Model AI Support**
+- **28 AI Models** from 8 providers (Anthropic, OpenAI, Google, Meta, Mistral, Cohere, Microsoft, HuggingFace)
+- Model metadata with pricing, context windows, and capabilities
+- Easy model switching via dropdown
+- Provider-specific system prompt formatting
 
-## Screenshot
+### 🎨 **Modern UI/UX**
+- **Light/Dark Theme Toggle** with localStorage persistence
+- Smooth animations and transitions
+- ChatGPT-like interface with message bubbles
+- Responsive design (mobile-first approach)
+- Touch-friendly (44x44px minimum tap targets)
 
-![Chatbot Interface](screenshot.png)
+### 📝 **Markdown & Code**
+- **Full Markdown Support** (GFM - GitHub Flavored Markdown)
+- **Syntax Highlighting** for 180+ programming languages
+- Copy buttons for code blocks and messages
+- Language badges on code blocks
+- XSS protection with DOMPurify sanitization
 
-## Prerequisites
+### 📱 **Mobile Optimized**
+- Responsive design (320px - 1920px+)
+- Touch device optimizations
+- Fixed input with keyboard handling
+- Portrait and landscape support
+- Progressive Web App ready
+
+### 🔧 **Developer Features**
+- Modular ES6 architecture
+- Streaming responses (Server-Sent Events)
+- Request logging with morgan
+- Global error handling
+- Export chat history (JSON, Markdown, TXT)
+- Custom system prompts
+- Session-based history
+
+## 🏗️ Architecture Overview
+
+### Project Structure
+
+```
+code-agent-app/
+├── server.js                     # Main entry point (109 lines)
+├── package.json                  # Dependencies and scripts
+├── .env.example                  # Environment variables template
+├── .env                          # Your environment variables (gitignored)
+├── setup.sh                      # Setup script
+├── chatbot.service               # Systemd service file
+├── update-deploy.sh              # VPS deployment script
+│
+├── config/                       # Configuration modules
+│   └── models.js                 # 28 AI models with metadata
+│
+├── src/                          # Backend source
+│   ├── routes/                   # API route handlers
+│   │   ├── chat.js              # POST /api/chat - streaming chat
+│   │   ├── models.js            # GET /api/models - model discovery
+│   │   └── health.js            # GET /health - health check
+│   │
+│   ├── middleware/               # Express middleware
+│   │   ├── logger.js            # Morgan request logging
+│   │   └── errorHandler.js     # Global error handling
+│   │
+│   └── utils/                    # Utility modules
+│       └── systemPromptFormatter.js  # System prompt formatting
+│
+└── public/                       # Frontend static files
+    ├── index.html               # Main HTML (updated with modules)
+    │
+    ├── css/                     # Modular stylesheets
+    │   ├── themes.css          # Light/dark theme variables
+    │   ├── main.css            # Base styles & layout
+    │   ├── components.css      # Component styles
+    │   └── responsive.css      # Mobile optimizations
+    │
+    └── js/                      # ES6 modules
+        ├── app.js              # Main controller & initialization
+        ├── api.js              # Backend communication
+        ├── ui.js               # DOM manipulation & rendering
+        ├── markdown.js         # Markdown rendering & security
+        ├── storage.js          # localStorage/sessionStorage
+        └── utils.js            # 30+ utility functions
+```
+
+### Architecture Diagram
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        Frontend (Browser)                    │
+├─────────────────────────────────────────────────────────────┤
+│  app.js (controller) ──┬─→ ui.js (DOM)                      │
+│                        ├─→ api.js (fetch)                    │
+│                        ├─→ markdown.js (rendering)           │
+│                        ├─→ storage.js (persistence)          │
+│                        └─→ utils.js (helpers)                │
+└────────────────────┬────────────────────────────────────────┘
+                     │ HTTP/SSE
+┌────────────────────┴────────────────────────────────────────┐
+│                    Backend (Express.js)                      │
+├─────────────────────────────────────────────────────────────┤
+│  server.js ──┬─→ middleware/ (logging, errors)              │
+│              └─→ routes/ (chat, models, health)             │
+│                     └─→ utils/ (formatters)                  │
+│                     └─→ config/ (models)                     │
+└────────────────────┬────────────────────────────────────────┘
+                     │ HTTPS
+┌────────────────────┴────────────────────────────────────────┐
+│                     OpenRouter API                           │
+│  (Anthropic, OpenAI, Google, Meta, Mistral, etc.)          │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## 🚀 Quick Start
+
+### Prerequisites
 
 - Node.js 14 or higher
 - npm (comes with Node.js)
-- OpenRouter API key (free account available)
+- OpenRouter API key ([Get one free](https://openrouter.ai/keys))
 
-## Quick Start
+### Installation
 
-### 1. Clone or Download
+1. **Clone the repository**
+   ```bash
+   git clone <repository-url>
+   cd code-agent-app
+   ```
 
-```bash
-git clone <repository-url>
-cd simple-chatbot
-```
+2. **Run setup script**
+   ```bash
+   ./setup.sh
+   ```
+   The script will install dependencies and create `.env` from template.
 
-### 2. Run Setup Script
-
-```bash
-./setup.sh
-```
-
-The setup script will:
-- Install Node.js dependencies
-- Create a `.env` file from `.env.example`
-- Provide instructions for setting up your API key
-
-### 3. Configure API Key
-
-1. Get your OpenRouter API key from https://openrouter.ai/keys
-2. Edit the `.env` file:
+3. **Configure API Key**
    ```bash
    nano .env
    ```
-3. Replace `your_api_key_here` with your actual API key:
-   ```
+   Add your OpenRouter API key:
+   ```env
    OPENROUTER_API_KEY=sk-or-v1-...
+   PORT=3000
+   DEFAULT_MODEL=google/gemini-2.0-flash-001
    ```
 
-### 4. Start the Server
+4. **Start the server**
+   ```bash
+   npm start        # Production mode
+   npm run dev      # Development mode (auto-reload)
+   ```
 
-```bash
-npm start
-```
+5. **Open in browser**
+   ```
+   http://localhost:3000
+   ```
 
-The server will start on port 3000 (or the port specified in `.env`).
+## 🎯 Key Features in Detail
 
-### 5. Open in Browser
+### Multi-Model Support
 
-Visit http://localhost:3000 in your browser.
+The application includes 28 pre-configured AI models across 8 providers:
 
-## Project Structure
+**Anthropic Models:**
+- Claude Opus 4.5 (flagship, 200K context)
+- Claude 3.5 Sonnet (premium, vision)
+- Claude 3 Opus (premium)
+- Claude 3 Haiku (budget, fast)
 
-```
-simple-chatbot/
-├── server.js              # Backend server (Express.js)
-├── package.json           # Dependencies and scripts
-├── .env.example          # Environment variables template
-├── .env                  # Your environment variables (created by setup.sh)
-├── setup.sh              # Setup script
-├── chatbot.service       # Systemd service file for production
-├── README.md             # This file
-└── public/               # Frontend files
-    ├── index.html        # Main HTML file
-    ├── style.css         # CSS styles
-    └── script.js         # Frontend JavaScript
-```
+**OpenAI Models:**
+- GPT-4 Turbo (premium, 128K context)
+- GPT-4 (premium)
+- GPT-3.5 Turbo (budget)
+- OpenAI o1 (reasoning)
 
-## Configuration
+**Google Models:**
+- Gemini 2.5 Pro (premium, 1M context)
+- Gemini 2.0 Flash (free, fast)
+- Gemini 2.0 Flash Lite (free)
+- Gemini Pro (standard)
 
-### Environment Variables
+**Meta Llama Models:**
+- Llama 3.3 70B Instruct
+- Llama 3.2 90B Vision
+- Llama 3.2 11B Vision (free)
+- Llama 3.2 3B/1B Instruct (free)
 
-Create a `.env` file (or copy `.env.example`):
+**And more from Mistral, Cohere, Microsoft, HuggingFace...**
 
-```env
-# OpenRouter API Key (required)
-OPENROUTER_API_KEY=your_api_key_here
+Each model includes:
+- Display name and pricing
+- Context window size
+- Capabilities (streaming, vision, function-calling)
+- Provider information
 
-# Server Port (optional, default: 3000)
-PORT=3000
+### Theme System
 
-# Default AI Model (optional)
-DEFAULT_MODEL=google/gemini-2.0-flash-001
-```
+**Light Mode (Default):**
+- Clean white backgrounds
+- Purple gradient accents (#667eea → #764ba2)
+- High contrast for readability
 
-### Available Models
-
-The application supports any model available on OpenRouter. Some recommended free/cheap models:
-
-- `google/gemini-2.0-flash-001` (default) - Fast and capable
-- `google/gemini-2.0-flash-lite-001` - Lighter version
-- `meta-llama/llama-3.2-3b-instruct` - Small Llama model
-- `meta-llama/llama-3.2-1b-instruct` - Even smaller Llama model
-- `huggingfaceh4/zephyr-7b-beta` - Good quality for size
-
-### Using System Prompts
-
-The application supports custom system prompts to define the AI's behavior and personality:
-
-**Accessing System Prompt Settings:**
-1. Click the "Settings" button in the top-right corner of the interface
-2. A settings panel will expand below the header
-3. Enter your custom system prompt in the textarea
-
-**System Prompt Examples:**
-- Default: `"You are a helpful AI assistant. Provide clear, concise, and accurate responses."`
-- Creative writer: `"You are a creative writing assistant. Help users brainstorm ideas, write stories, and improve their writing skills."`
-- Technical expert: `"You are a technical expert in software development. Provide detailed, accurate technical answers with code examples when appropriate."`
-- Language tutor: `"You are a language tutor. Help users learn new languages, correct their grammar, and practice conversation."`
+**Dark Mode:**
+- Dark blue backgrounds (#0f172a, #1e293b)
+- Adjusted colors for low-light environments
+- Reduced eye strain
 
 **Features:**
-- **Session Persistence**: System prompts are saved during your browsing session
-- **Character Count**: Shows current length with warning indicators
-- **Reset to Default**: One-click reset to the default system prompt
-- **Empty Prompt Handling**: Leave empty to use the default system prompt
+- Toggle with moon/sun icon
+- localStorage persistence
+- System preference detection
+- FOUC prevention (no flash)
+- Smooth transitions
 
-The system prompt is sent as a `system` role message to the OpenRouter API, preceding the user's message.
+### Markdown Rendering
 
-## Production Deployment
+**Supported Elements:**
+- Headers (H1-H6)
+- Bold, italic, strikethrough
+- Inline code and code blocks
+- Lists (ordered and unordered)
+- Links (external open in new tab)
+- Blockquotes
+- Tables
+- Horizontal rules
 
-### Option 1: PM2 (Recommended for VPS)
+**Code Features:**
+- Syntax highlighting via highlight.js
+- Language badges (e.g., "JAVASCRIPT", "PYTHON")
+- One-click copy buttons
+- 180+ languages supported
 
-```bash
-# Install PM2 globally
-npm install -g pm2
+**Security:**
+- XSS protection via DOMPurify
+- Strict HTML tag allowlist
+- Safe handling of external links
+- No inline scripts allowed
 
-# Start the application
-pm2 start server.js --name chatbot
+### System Prompts
 
-# Configure PM2 to start on boot
-pm2 save
-pm2 startup
+Customize AI behavior with system prompts:
 
-# Monitor your application
-pm2 status
-pm2 logs chatbot
+1. Click **Settings** button in header
+2. Enter custom system prompt (max 1000 chars)
+3. Click **Save & Close**
+
+**Examples:**
+```
+Creative Writer:
+"You are a creative writing assistant. Help brainstorm stories,
+develop characters, and improve writing skills."
+
+Technical Expert:
+"You are a senior software engineer. Provide detailed technical
+answers with code examples and best practices."
+
+Language Tutor:
+"You are a language tutor. Help learn new languages, correct
+grammar, and practice conversation."
 ```
 
-### Option 2: Systemd Service (Linux VPS)
+System prompts are:
+- Saved in sessionStorage (persists during session)
+- Sent to API before each message
+- Formatted correctly per provider
 
-1. Create a user for the chatbot service:
-   ```bash
-   sudo useradd -r -s /bin/false chatbot
-   ```
-
-2. Copy the application to `/opt/chatbot`:
-   ```bash
-   sudo mkdir -p /opt/chatbot
-   sudo cp -r . /opt/chatbot/
-   sudo chown -R chatbot:chatbot /opt/chatbot
-   ```
-
-3. Edit the `.env` file in `/opt/chatbot/.env` with your API key.
-
-4. Copy the systemd service file:
-   ```bash
-   sudo cp chatbot.service /etc/systemd/system/
-   ```
-
-5. Edit the service file:
-   ```bash
-   sudo nano /etc/systemd/system/chatbot.service
-   ```
-   Update the `Environment="OPENROUTER_API_KEY=..."` line with your actual API key.
-
-6. Enable and start the service:
-   ```bash
-   sudo systemctl daemon-reload
-   sudo systemctl enable chatbot.service
-   sudo systemctl start chatbot.service
-   ```
-
-7. Check the service status:
-   ```bash
-   sudo systemctl status chatbot.service
-   sudo journalctl -u chatbot.service -f
-   ```
-
-### Option 3: Reverse Proxy with Nginx
-
-If you want to use a domain name and HTTPS:
-
-1. Install Nginx:
-   ```bash
-   sudo apt update
-   sudo apt install nginx
-   ```
-
-2. Create an Nginx configuration:
-   ```bash
-   sudo nano /etc/nginx/sites-available/chatbot
-   ```
-
-   ```nginx
-   server {
-       listen 80;
-       server_name your-domain.com;
-
-       location / {
-           proxy_pass http://localhost:3000;
-           proxy_http_version 1.1;
-           proxy_set_header Upgrade $http_upgrade;
-           proxy_set_header Connection 'upgrade';
-           proxy_set_header Host $host;
-           proxy_cache_bypass $http_upgrade;
-           proxy_set_header X-Real-IP $remote_addr;
-           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-           proxy_set_header X-Forwarded-Proto $scheme;
-       }
-   }
-   ```
-
-3. Enable the site and restart Nginx:
-   ```bash
-   sudo ln -s /etc/nginx/sites-available/chatbot /etc/nginx/sites-enabled/
-   sudo nginx -t
-   sudo systemctl restart nginx
-   ```
-
-4. Set up SSL with Let's Encrypt (optional but recommended):
-   ```bash
-   sudo apt install certbot python3-certbot-nginx
-   sudo certbot --nginx -d your-domain.com
-   ```
-
-## API Endpoints
+## 🔌 API Documentation
 
 ### POST `/api/chat`
-Send a message to the AI and receive a streaming response.
 
-**Request Body:**
+Send a message and receive streaming response.
+
+**Request:**
 ```json
 {
-  "message": "Your question here",
-  "model": "optional-model-id",
-  "systemPrompt": "optional-system-prompt"
+  "message": "Explain quantum computing",
+  "model": "anthropic/claude-3.5-sonnet",  // optional
+  "systemPrompt": "You are a physics teacher"  // optional
 }
 ```
 
-**Note:** The `systemPrompt` parameter is optional. If provided, it will be sent as a `system` role message preceding the user's message. If empty or not provided, no system prompt will be used.
+**Response:** Server-Sent Events (text/event-stream)
+```
+data: {"content": "Quantum "}
+data: {"content": "computing "}
+data: {"content": "uses..."}
+data: [DONE]
+```
 
-**Response:** Server-Sent Events (SSE) stream with `data: {"content": "text"}` chunks.
+**Status Codes:**
+- `200` - Success (streaming)
+- `400` - Bad request (invalid input)
+- `500` - Server error
+- `502` - OpenRouter API error
 
 ### GET `/api/models`
-Get list of available models from OpenRouter.
+
+Get all available models with metadata.
+
+**Response:**
+```json
+{
+  "data": [
+    {
+      "id": "anthropic/claude-3.5-sonnet",
+      "name": "Claude 3.5 Sonnet",
+      "provider": "anthropic",
+      "category": "premium",
+      "pricing": {
+        "prompt": "$3.00",
+        "completion": "$15.00"
+      },
+      "contextWindow": 200000,
+      "capabilities": ["streaming", "vision", "function-calling"]
+    }
+  ],
+  "source": "openrouter",
+  "total": 28
+}
+```
+
+### GET `/api/models/popular`
+
+Get curated list of popular models (faster).
+
+### GET `/api/models/free`
+
+Get only free models.
 
 ### GET `/health`
-Health check endpoint.
 
-## Troubleshooting
+Health check with server status.
+
+**Response:**
+```json
+{
+  "status": "ok",
+  "timestamp": "2026-01-14T16:47:10.052Z",
+  "uptime": 22.116,
+  "environment": "development",
+  "memory": {
+    "used": 8,
+    "total": 17,
+    "unit": "MB"
+  },
+  "apiKey": "configured",
+  "defaultModel": "google/gemini-2.0-flash-001"
+}
+```
+
+## 🛠️ Development
+
+### Running Locally
+
+```bash
+# Install dependencies
+npm install
+
+# Development mode (auto-reload with nodemon)
+npm run dev
+
+# Production mode
+npm start
+```
+
+### Project Scripts
+
+```json
+{
+  "start": "node server.js",
+  "dev": "nodemon server.js"
+}
+```
+
+### Environment Variables
+
+```env
+# Required
+OPENROUTER_API_KEY=sk-or-v1-...
+
+# Optional
+PORT=3000
+DEFAULT_MODEL=google/gemini-2.0-flash-001
+NODE_ENV=development  # or 'production'
+```
+
+### Code Style
+
+- **Backend:** CommonJS modules (Node.js)
+- **Frontend:** ES6 modules (native browser)
+- **Indentation:** 2 spaces
+- **Comments:** JSDoc for all functions
+- **Naming:** camelCase for functions, PascalCase for constants
+
+### Adding New Models
+
+Edit `/config/models.js`:
+
+```javascript
+{
+  id: 'provider/model-name',
+  name: 'Display Name',
+  provider: PROVIDERS.PROVIDER_NAME,
+  category: CATEGORIES.FREE,  // or BUDGET, STANDARD, PREMIUM, FLAGSHIP
+  pricing: { prompt: 'Free', completion: 'Free' },
+  contextWindow: 32768,
+  capabilities: ['streaming', 'vision']
+}
+```
+
+## 🚀 Production Deployment
+
+### Option 1: PM2 (Recommended)
+
+```bash
+# Install PM2
+npm install -g pm2
+
+# Start application
+pm2 start server.js --name chatbot
+
+# Save PM2 process list
+pm2 save
+
+# Configure auto-start on boot
+pm2 startup
+
+# Monitor
+pm2 status
+pm2 logs chatbot
+pm2 monit
+```
+
+### Option 2: Systemd Service
+
+```bash
+# Copy service file
+sudo cp chatbot.service /etc/systemd/system/
+
+# Edit and add your API key
+sudo nano /etc/systemd/system/chatbot.service
+
+# Enable and start
+sudo systemctl daemon-reload
+sudo systemctl enable chatbot
+sudo systemctl start chatbot
+
+# Check status
+sudo systemctl status chatbot
+sudo journalctl -u chatbot -f
+```
+
+### Option 3: Docker (Coming Soon)
+
+### Nginx Reverse Proxy
+
+Example configuration:
+
+```nginx
+server {
+    listen 80;
+    server_name your-domain.com;
+
+    location / {
+        proxy_pass http://localhost:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_cache_bypass $http_upgrade;
+
+        # For SSE streaming
+        proxy_buffering off;
+        proxy_read_timeout 600s;
+    }
+}
+```
+
+**SSL with Let's Encrypt:**
+```bash
+sudo certbot --nginx -d your-domain.com
+```
+
+### VPS Deployment Script
+
+Use the included deployment script:
+
+```bash
+./update-deploy.sh
+```
+
+This will:
+- Sync files to VPS via rsync
+- Install/update dependencies
+- Restart systemd service
+- Show deployment status
+
+## 🧪 Testing
+
+### Manual Testing Checklist
+
+**Functionality:**
+- [ ] Send message and receive streaming response
+- [ ] Change AI model (select from dropdown)
+- [ ] Set custom system prompt
+- [ ] Clear chat history
+- [ ] Toggle settings panel
+- [ ] Copy code blocks
+- [ ] Copy entire messages
+
+**Theme System:**
+- [ ] Toggle light/dark theme
+- [ ] Verify theme persists on reload
+- [ ] Check all components in both themes
+
+**Markdown:**
+- [ ] Test inline code: `code`
+- [ ] Test code blocks with syntax highlighting
+- [ ] Test bold, italic, links
+- [ ] Test lists, tables, blockquotes
+- [ ] Verify external links open in new tab
+- [ ] Test XSS protection
+
+**Mobile:**
+- [ ] Test on iOS Safari
+- [ ] Test on Android Chrome
+- [ ] Verify tap targets are 44x44px+
+- [ ] Test keyboard behavior
+- [ ] Test portrait and landscape
+
+**Performance:**
+- [ ] Run Lighthouse audit (target: 90+)
+- [ ] Test with slow 3G network
+- [ ] Test with 50+ message conversation
+
+## 🔒 Security
+
+### Implemented Security Measures
+
+1. **XSS Protection**
+   - DOMPurify sanitization for all user/AI content
+   - Strict HTML tag allowlist
+   - Safe external link handling
+
+2. **API Security**
+   - Environment variable for API key (never exposed to frontend)
+   - Input validation on all endpoints
+   - Error handling without stack trace exposure
+
+3. **CORS Configuration**
+   - CORS enabled for frontend access
+   - Configurable origins
+
+4. **System Hardening**
+   - Systemd service runs as non-root user
+   - Security directives (NoNewPrivileges, ProtectSystem)
+   - Minimal file permissions
+
+### Security Best Practices
+
+1. Never commit `.env` files
+2. Use HTTPS in production (Let's Encrypt)
+3. Keep dependencies updated (`npm audit`)
+4. Use firewall (ufw) to restrict ports
+5. Monitor logs for suspicious activity
+6. Rate limiting (consider adding)
+
+## 📊 Performance
+
+### Optimizations
+
+- **Frontend:**
+  - ES6 modules (tree-shakeable)
+  - Debouncing for inputs
+  - Lazy markdown rendering
+  - Efficient DOM updates
+
+- **Backend:**
+  - Streaming responses (no buffering)
+  - Modular architecture
+  - Request logging (conditional)
+  - Graceful shutdown handling
+
+- **Assets:**
+  - CDN for external libraries
+  - Minimal CSS (1082 lines total)
+  - No frontend frameworks (smaller bundle)
+
+### Benchmarks
+
+- Initial page load: ~7.5 KB HTML
+- JavaScript modules: ~15 KB total
+- CSS stylesheets: ~20 KB total
+- Memory usage: 8-17 MB
+- Health endpoint: ~3ms response time
+
+## 🐛 Troubleshooting
 
 ### Common Issues
 
-1. **API Key Error**: Make sure your OpenRouter API key is correctly set in `.env`
-2. **Port Already in Use**: Change the `PORT` in `.env` or stop the conflicting service
-3. **Node.js Version**: Ensure you have Node.js 14 or higher
-4. **CORS Errors**: The backend already includes CORS middleware
+**"API Key not configured"**
+- Check `.env` file exists and has `OPENROUTER_API_KEY`
+- Restart server after changing `.env`
 
-### Logs
+**"Port already in use"**
+- Change `PORT` in `.env` to different port
+- Or kill process: `lsof -ti:3000 | xargs kill`
 
-- **Development**: Logs appear in the console where you run `npm start`
-- **PM2**: Use `pm2 logs chatbot`
-- **Systemd**: Use `sudo journalctl -u chatbot.service -f`
+**"Module not found" errors**
+- Run `npm install` to install dependencies
+- Check Node.js version: `node --version` (need 14+)
 
-### Performance Issues
+**Theme not persisting**
+- Check browser allows localStorage
+- Check browser console for errors
 
-1. **High Memory Usage**: Consider using lighter models
-2. **Slow Responses**: OpenRouter API speed depends on model and load
-3. **Streaming Issues**: Check network connectivity and browser compatibility
+**Markdown not rendering**
+- Check browser console for CDN loading errors
+- Ensure internet connection for CDN libraries
 
-## Security Considerations
+**Streaming not working**
+- Check browser supports Server-Sent Events
+- Check network tab for connection errors
+- Verify CORS headers
 
-1. **API Key Protection**: Never commit `.env` files to version control
-2. **Environment Variables**: Store sensitive data in environment variables
-3. **Reverse Proxy**: Use Nginx/Apache as reverse proxy for added security
-4. **Firewall**: Configure firewall to allow only necessary ports
-5. **Regular Updates**: Keep Node.js and dependencies updated
+### Debug Mode
 
-## Contributing
+Enable verbose logging:
 
-Feel free to fork and modify this project. Some ideas for improvements:
+```bash
+NODE_ENV=development npm run dev
+```
 
-- Add user authentication
-- Implement conversation history storage
-- Add file upload support
-- Implement multiple chat rooms
-- Add voice input/output
+Check logs:
+```bash
+# PM2
+pm2 logs chatbot --lines 100
 
-## License
+# Systemd
+sudo journalctl -u chatbot -n 100 -f
 
-MIT
+# Local
+# Output is in terminal
+```
 
-## Credits
+## 📝 Changelog
 
-- Built with [OpenRouter API](https://openrouter.ai)
-- UI inspired by ChatGPT
-- Icons from [Font Awesome](https://fontawesome.com)
-- Fonts from [Google Fonts](https://fonts.google.com)
+### Version 2.0.0 (Current)
 
-## Support
+**Major Upgrade - Multi-Model Support & Modern UI**
 
-For issues and questions:
-1. Check the troubleshooting section above
-2. Ensure your API key is valid and has credits
-3. Check OpenRouter status at https://openrouter.ai/status
-4. Create an issue in the repository
+**Backend:**
+- Modular architecture (routes, middleware, utils)
+- 28 AI models from 8 providers
+- Provider detection and metadata
+- Morgan request logging
+- Global error handler
+- System prompt formatter
+
+**Frontend:**
+- ES6 module architecture (6 modules)
+- Light/dark theme system
+- Markdown rendering with syntax highlighting
+- Copy buttons for code and messages
+- Export chat history
+- Mobile optimizations
+
+**UI/UX:**
+- Modern responsive design
+- Touch-friendly (44x44px tap targets)
+- Smooth animations
+- Better visual hierarchy
+
+**Security:**
+- XSS protection with DOMPurify
+- Input validation
+- Secure external links
+
+**Stats:**
+- 4,782 lines added/refactored
+- 15 new files created
+- 23 files modified
+
+### Version 1.0.0
+
+- Initial release
+- Basic chat interface
+- OpenRouter API integration
+- System prompt support
+
+## 🤝 Contributing
+
+Contributions are welcome! Here are some areas for improvement:
+
+### Ideas for Enhancement
+
+- [ ] Conversation history with database
+- [ ] User authentication (JWT)
+- [ ] Image upload for vision models
+- [ ] Voice input/output
+- [ ] Multiple chat sessions
+- [ ] Message editing
+- [ ] Regenerate responses
+- [ ] Token usage tracking
+- [ ] Cost estimation
+- [ ] Model comparison mode
+- [ ] RAG (Retrieval Augmented Generation)
+- [ ] Function calling support
+- [ ] Streaming with markdown in real-time
+- [ ] PWA with offline support
+
+### Development Guidelines
+
+1. Follow existing code style
+2. Add JSDoc comments
+3. Test on multiple browsers
+4. Ensure mobile compatibility
+5. Update README for new features
+6. Keep dependencies minimal
+
+## 📄 License
+
+MIT License - feel free to use this project for personal or commercial purposes.
+
+## 🙏 Credits
+
+**Built with:**
+- [OpenRouter API](https://openrouter.ai) - Multi-model AI gateway
+- [Express.js](https://expressjs.com) - Backend framework
+- [marked.js](https://marked.js.org) - Markdown parser
+- [DOMPurify](https://github.com/cure53/DOMPurify) - XSS sanitizer
+- [highlight.js](https://highlightjs.org) - Syntax highlighting
+- [Font Awesome](https://fontawesome.com) - Icons
+- [Google Fonts (Inter)](https://fonts.google.com) - Typography
+
+**Inspired by:**
+- ChatGPT interface design
+- Modern web application patterns
+
+## 📧 Support
+
+**For issues:**
+1. Check troubleshooting section
+2. Verify API key and credits
+3. Check OpenRouter status: https://openrouter.ai/status
+4. Create an issue on GitHub
+
+**Resources:**
+- [OpenRouter Documentation](https://openrouter.ai/docs)
+- [OpenRouter Models](https://openrouter.ai/models)
+- [OpenRouter API Keys](https://openrouter.ai/keys)
+
+---
+
+**Built with ❤️ using OpenRouter API**
+
+*Last updated: 2026-01-14*

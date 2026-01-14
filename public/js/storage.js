@@ -11,7 +11,8 @@
 export const STORAGE_KEYS = {
   THEME: 'chatbot-theme',
   SYSTEM_PROMPT: 'chatbotSystemPrompt',
-  MODEL_PREFERENCE: 'chatbot-model-preference'
+  MODEL_PREFERENCE: 'chatbot-model-preference',
+  CONVERSATION_HISTORY: 'chatbot-conversation-history'
 };
 
 /**
@@ -183,4 +184,65 @@ export function getModelPreference() {
  */
 export function setModelPreference(modelId) {
   return setLocal(STORAGE_KEYS.MODEL_PREFERENCE, modelId);
+}
+
+/**
+ * Get conversation history from sessionStorage
+ *
+ * @returns {Array} Array of message objects with role and content
+ */
+export function getConversationHistory() {
+  try {
+    const historyJson = getSession(STORAGE_KEYS.CONVERSATION_HISTORY);
+    if (!historyJson) {
+      return [];
+    }
+    return JSON.parse(historyJson);
+  } catch (error) {
+    console.error('Error parsing conversation history:', error);
+    return [];
+  }
+}
+
+/**
+ * Set conversation history in sessionStorage
+ *
+ * @param {Array} messages - Array of message objects with role and content
+ * @returns {boolean} Success status
+ */
+export function setConversationHistory(messages) {
+  try {
+    const historyJson = JSON.stringify(messages);
+    return setSession(STORAGE_KEYS.CONVERSATION_HISTORY, historyJson);
+  } catch (error) {
+    console.error('Error storing conversation history:', error);
+    return false;
+  }
+}
+
+/**
+ * Add message to conversation history
+ *
+ * @param {string} role - Message role ('user' or 'assistant')
+ * @param {string} content - Message content
+ * @returns {boolean} Success status
+ */
+export function addToConversationHistory(role, content) {
+  try {
+    const history = getConversationHistory();
+    history.push({ role, content });
+    return setConversationHistory(history);
+  } catch (error) {
+    console.error('Error adding to conversation history:', error);
+    return false;
+  }
+}
+
+/**
+ * Clear conversation history from sessionStorage
+ *
+ * @returns {boolean} Success status
+ */
+export function clearConversationHistory() {
+  return removeSession(STORAGE_KEYS.CONVERSATION_HISTORY);
 }

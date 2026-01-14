@@ -15,18 +15,29 @@ const { asyncHandler, validationError } = require('../middleware/errorHandler');
  * Send a message to OpenRouter API and stream the response back to the client
  *
  * Request body:
- * - message (string, required): User's message
+ * - messages (array, required): Array of message objects with role and content
  * - model (string, optional): AI model to use
  * - systemPrompt (string, optional): Custom system prompt
  *
  * Response: Server-Sent Events (SSE) stream
  */
 router.post('/', asyncHandler(async (req, res) => {
-  const { message, model, systemPrompt } = req.body;
+  const { messages, model, systemPrompt } = req.body;
 
   // Validate required fields
-  if (!message || typeof message !== 'string' || message.trim() === '') {
-    throw validationError('message', 'Message is required and must be a non-empty string');
+  if (!messages || !Array.isArray(messages) || messages.length === 0) {
+    throw validationError('messages', 'Messages array is required and must not be empty');
+  }
+
+  // Validate each message has role and content
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i];
+    if (!msg.role || !msg.content) {
+      throw validationError('messages', `Message at index ${i} must have role and content properties`);
+    }
+    if (typeof msg.role !== 'string' || typeof msg.content !== 'string') {
+      throw validationError('messages', `Message at index ${i} role and content must be strings`);
+    }
   }
 
   // Validate system prompt if provided
@@ -41,14 +52,15 @@ router.post('/', asyncHandler(async (req, res) => {
   const aiModel = model || process.env.DEFAULT_MODEL || 'google/gemini-2.0-flash-001';
 
   // Log request (sanitize for security)
-  const messageSample = message.substring(0, 50);
-  console.log(`[Chat] Model: ${aiModel}, Message: "${messageSample}${message.length > 50 ? '...' : ''}"`);
+  const lastMessage = messages[messages.length - 1];
+  const messageSample = lastMessage.content.substring(0, 50);
+  console.log(`[Chat] Model: ${aiModel}, Messages: ${messages.length}, Last message: "${messageSample}${lastMessage.content.length > 50 ? '...' : ''}"`);
   if (systemPrompt) {
     console.log(`[Chat] Using custom system prompt (${systemPrompt.length} chars)`);
   }
 
   // Build request body for OpenRouter
-  const requestBody = buildRequestBody(message, systemPrompt, aiModel);
+  const requestBody = buildRequestBody(messages, systemPrompt, aiModel);
 
   // Prepare headers for OpenRouter API
   const headers = {

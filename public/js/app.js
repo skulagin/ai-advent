@@ -7,7 +7,14 @@
 
 import * as ui from './ui.js';
 import * as api from './api.js';
-import { getSystemPrompt, setSystemPrompt } from './storage.js';
+import {
+  getSystemPrompt,
+  setSystemPrompt,
+  getConversationHistory,
+  setConversationHistory,
+  addToConversationHistory,
+  clearConversationHistory
+} from './storage.js';
 import { debounce } from './utils.js';
 
 /**
@@ -106,6 +113,9 @@ async function handleSendMessage() {
   ui.addUserMessage(message);
   ui.clearInput();
 
+  // Add user message to conversation history
+  addToConversationHistory('user', message);
+
   // Show typing indicator
   ui.showTypingIndicator();
 
@@ -123,11 +133,14 @@ async function handleSendMessage() {
     const systemPrompt = getSystemPrompt() || appState.DEFAULT_SYSTEM_PROMPT;
     const model = ui.getSelectedModel();
 
-    // Send message with streaming
+    // Get full conversation history
+    const conversationHistory = getConversationHistory();
+
+    // Send full conversation with streaming
     let accumulatedText = '';
 
     await api.sendChatMessage(
-      message,
+      conversationHistory,
       systemPrompt,
       model,
       (chunk, fullText) => {
@@ -138,12 +151,21 @@ async function handleSendMessage() {
       appState.currentAbortController.signal
     );
 
-    // Final update with escaped HTML
+    // Final update with markdown rendering
     ui.updateAIMessage(aiMessageId, accumulatedText, true);
+
+    // Add AI response to conversation history
+    addToConversationHistory('assistant', accumulatedText);
 
   } catch (error) {
     if (error.name === 'AbortError') {
       ui.addSystemMessage('Request was cancelled.', 'info');
+      // Remove the last user message from history since it was cancelled
+      const history = getConversationHistory();
+      if (history.length > 0 && history[history.length - 1].role === 'user') {
+        history.pop();
+        setConversationHistory(history);
+      }
     } else {
       console.error('Error sending message:', error);
       ui.updateAIMessage(
@@ -151,6 +173,13 @@ async function handleSendMessage() {
         `Error: ${error.message}`,
         true
       );
+      // Don't add error to conversation history - allow user to retry
+      // Remove the last user message since request failed
+      const history = getConversationHistory();
+      if (history.length > 0 && history[history.length - 1].role === 'user') {
+        history.pop();
+        setConversationHistory(history);
+      }
     }
   } finally {
     // Cleanup
@@ -166,8 +195,14 @@ async function handleSendMessage() {
  */
 function handleClearChat() {
   if (confirm('Are you sure you want to clear all messages?')) {
+    // Clear UI
     ui.clearAllMessages();
+
+    // Clear conversation history
+    clearConversationHistory();
+
     ui.addSystemMessage('Chat cleared. Start a new conversation!', 'success');
+    console.log('Conversation history cleared');
   }
 }
 
