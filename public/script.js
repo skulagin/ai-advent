@@ -20,6 +20,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const resetPromptButton = document.getElementById('reset-prompt');
     const systemPromptInput = document.getElementById('system-prompt-input');
     const systemPromptCharCount = document.getElementById('system-prompt-char-count');
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
 
     // State
     let isStreaming = false;
@@ -27,6 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let isSettingsOpen = false;
     const DEFAULT_SYSTEM_PROMPT = "You are a helpful AI assistant. Provide clear, concise, and accurate responses.";
     let currentSystemPrompt = DEFAULT_SYSTEM_PROMPT;
+    let currentTheme = localStorage.getItem('chatbot-theme') || 'light';
 
     // Auto-resize textarea
     messageInput.addEventListener('input', function() {
@@ -101,11 +104,17 @@ document.addEventListener('DOMContentLoaded', () => {
     systemPromptInput.addEventListener('input', updateCharCount);
     systemPromptInput.addEventListener('input', autoResizeTextarea);
 
+    // Theme toggle event listener
+    themeToggle.addEventListener('click', toggleTheme);
+
     // Load available models on startup
     loadAvailableModels();
 
     // Initialize system prompt
     initializeSystemPrompt();
+
+    // Initialize theme icon
+    updateThemeIcon();
 
     /**
      * Add a user message to the chat
@@ -435,6 +444,32 @@ document.addEventListener('DOMContentLoaded', () => {
     function autoResizeTextarea() {
         systemPromptInput.style.height = 'auto';
         systemPromptInput.style.height = Math.min(systemPromptInput.scrollHeight, 200) + 'px';
+    }
+
+    /**
+     * Toggle between light and dark theme
+     */
+    function toggleTheme() {
+        currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', currentTheme);
+        localStorage.setItem('chatbot-theme', currentTheme);
+        updateThemeIcon();
+
+        // Log theme change
+        console.log(`Theme changed to: ${currentTheme}`);
+    }
+
+    /**
+     * Update theme icon based on current theme
+     */
+    function updateThemeIcon() {
+        if (currentTheme === 'dark') {
+            themeIcon.className = 'fas fa-sun';
+            themeToggle.title = 'Switch to light theme';
+        } else {
+            themeIcon.className = 'fas fa-moon';
+            themeToggle.title = 'Switch to dark theme';
+        }
     }
 
     /**

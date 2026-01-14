@@ -2,11 +2,35 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Simple Chatbot</title>
-    <link rel="stylesheet" href="style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Simple Chatbot - AI Assistant powered by OpenRouter</title>
+    <meta name="description" content="Simple AI chatbot interface powered by OpenRouter API with support for multiple AI models including Claude, GPT, Gemini, and more.">
+    <meta name="theme-color" content="#667eea">
+
+    <!-- Prevent FOUC by loading theme before render -->
+    <script>
+        (function() {
+            // Load theme from localStorage before page renders
+            const savedTheme = localStorage.getItem('chatbot-theme');
+            if (savedTheme) {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+            } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                // Use system preference if no saved theme
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
+
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/themes.css">
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/responsive.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <!-- Syntax highlighting for code blocks -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
 </head>
 <body>
     <div class="container">
@@ -19,6 +43,9 @@
             <div class="header-actions">
                 <div class="model-info">
                     <span id="model-display">Model: Loading...</span>
+                    <button id="theme-toggle" class="btn-theme" title="Toggle dark/light theme" aria-label="Toggle theme">
+                        <i class="fas fa-moon" id="theme-icon"></i>
+                    </button>
                     <button id="clear-chat" class="btn-clear" title="Clear chat history">
                         <i class="fas fa-trash"></i> Clear Chat
                     </button>
@@ -124,6 +151,12 @@
         </footer>
     </div>
 
-    <script src="script.js"></script>
+    <!-- Markdown rendering libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+    <!-- Main application script (ES6 module) -->
+    <script type="module" src="js/app.js"></script>
 </body>
 </html>
