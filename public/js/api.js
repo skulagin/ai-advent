@@ -22,11 +22,13 @@ const API = {
  * @param {Array} messages - Array of message objects with role and content
  * @param {string|null} systemPrompt - Custom system prompt
  * @param {string|null} model - Model ID
- * @param {Function} onChunk - Callback for each chunk
+ * @param {Object} advancedParams - Advanced model parameters (temperature, topP, topK, maxTokens)
+ * @param {Function} onChunk - Callback for each chunk (chunk, fullText)
  * @param {AbortSignal} signal - Abort signal for cancellation
+ * @param {Function} onUsage - Callback for usage data
  * @returns {Promise<string>} Complete response text
  */
-export async function sendChatMessage(messages, systemPrompt = null, model = null, onChunk = null, signal = null) {
+export async function sendChatMessage(messages, systemPrompt = null, model = null, advancedParams = {}, onChunk = null, signal = null, onUsage = null) {
   // Validate input
   if (!messages || !Array.isArray(messages) || messages.length === 0) {
     throw new Error('Messages array is required and must not be empty');
@@ -50,6 +52,22 @@ export async function sendChatMessage(messages, systemPrompt = null, model = nul
 
   if (model && model.trim() !== '') {
     requestBody.model = model.trim();
+  }
+
+  // Add advanced parameters if provided
+  if (advancedParams && typeof advancedParams === 'object') {
+    if (typeof advancedParams.temperature === 'number') {
+      requestBody.temperature = advancedParams.temperature;
+    }
+    if (typeof advancedParams.topP === 'number') {
+      requestBody.top_p = advancedParams.topP;
+    }
+    if (typeof advancedParams.topK === 'number' && advancedParams.topK > 0) {
+      requestBody.top_k = advancedParams.topK;
+    }
+    if (typeof advancedParams.maxTokens === 'number') {
+      requestBody.max_tokens = advancedParams.maxTokens;
+    }
   }
 
   // Make request
@@ -80,6 +98,7 @@ export async function sendChatMessage(messages, systemPrompt = null, model = nul
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let completeText = '';
+  let usageData = null;
 
   try {
     while (true) {
@@ -95,11 +114,21 @@ export async function sendChatMessage(messages, systemPrompt = null, model = nul
 
           // Check for stream end
           if (data === '[DONE]') {
+            // Call usage callback if we have usage data
+            if (usageData && onUsage && typeof onUsage === 'function') {
+              onUsage(usageData);
+            }
             return completeText;
           }
 
           try {
             const parsed = JSON.parse(data);
+
+            // Check for usage data
+            if (parsed.usage) {
+              usageData = parsed.usage;
+            }
+
             if (parsed.content) {
               completeText += parsed.content;
 
@@ -120,6 +149,11 @@ export async function sendChatMessage(messages, systemPrompt = null, model = nul
           }
         }
       }
+    }
+
+    // Call usage callback if we have usage data (in case [DONE] wasn't received)
+    if (usageData && onUsage && typeof onUsage === 'function') {
+      onUsage(usageData);
     }
 
     return completeText;

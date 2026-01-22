@@ -3,50 +3,84 @@
  *
  * Media queries for mobile and tablet devices
  * Mobile-first approach with progressive enhancement
+ * Updated for sidebar layout
  */
+
+/* === LARGE DESKTOP (1200px+) === */
+@media (min-width: 1200px) {
+  .main-content.sidebar-open {
+    margin-left: 320px;
+  }
+}
+
+/* === DESKTOP (1024px - 1199px) === */
+@media (max-width: 1199px) {
+  .main-content.sidebar-open {
+    margin-left: 320px;
+  }
+}
 
 /* === TABLET (768px - 1023px) === */
 @media (max-width: 1023px) {
   .container {
     max-width: 100%;
-    height: 92vh;
+    height: 100vh;
+  }
+
+  /* Sidebar becomes overlay on tablet */
+  .main-content.sidebar-open {
+    margin-left: 0;
+  }
+
+  .settings-sidebar {
+    width: 320px;
   }
 }
 
 /* === MOBILE LARGE (640px - 767px) === */
 @media (max-width: 767px) {
   body {
-    padding: var(--space-md);
+    padding: 0;
   }
 
   .container {
-    height: 95vh;
-    border-radius: var(--radius-md);
+    height: 100vh;
+    border-radius: 0;
+  }
+
+  /* Sidebar responsive */
+  .settings-sidebar {
+    width: 85%;
+    max-width: 320px;
   }
 
   /* Header adjustments */
   .header {
     padding: var(--space-md) var(--space-lg);
-    flex-direction: column;
-    align-items: stretch;
-    text-align: center;
+  }
+
+  .header-left {
     gap: var(--space-sm);
   }
 
   .header-content h1 {
-    font-size: 1.5rem;
-    justify-content: center;
+    font-size: 1.3rem;
+  }
+
+  .header-content h1 i {
+    font-size: 1.1rem;
+  }
+
+  .subtitle {
+    font-size: 0.75rem;
   }
 
   .header-actions {
-    flex-direction: row;
-    justify-content: center;
-    gap: var(--space-sm);
+    gap: var(--space-xs);
   }
 
-  .model-info {
-    justify-content: center;
-    flex-wrap: wrap;
+  #model-display {
+    display: none;
   }
 
   /* Buttons - ensure minimum tap target size (44x44px) */
@@ -56,26 +90,12 @@
   }
 
   .btn-clear,
-  .btn-settings,
-  .btn-theme {
-    padding: 10px 15px;
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  /* Settings panel */
-  .settings-panel {
-    padding: var(--space-md) var(--space-lg);
-  }
-
-  .settings-buttons {
-    flex-direction: column;
-  }
-
-  .btn-reset,
-  .btn-save {
-    width: 100%;
-    justify-content: center;
+  .btn-theme,
+  .btn-sidebar-toggle {
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+    font-size: 1rem;
   }
 
   /* Chat messages */
@@ -129,6 +149,7 @@
   .model-selector select {
     flex: 1;
     min-height: 44px;
+    max-width: 100%;
   }
 
   /* Footer */
@@ -136,17 +157,17 @@
     padding: var(--space-sm) var(--space-lg);
     font-size: 0.8rem;
   }
+
+  /* Sidebar overlay always visible on mobile when sidebar is open */
+  .sidebar-overlay.visible {
+    display: block;
+  }
 }
 
 /* === MOBILE SMALL (480px - 639px) === */
 @media (max-width: 639px) {
-  body {
-    padding: var(--space-sm);
-  }
-
   .container {
-    height: 96vh;
-    border-radius: var(--radius-sm);
+    height: 100vh;
   }
 
   /* Header */
@@ -155,25 +176,25 @@
   }
 
   .header-content h1 {
-    font-size: 1.3rem;
+    font-size: 1.2rem;
   }
 
   .subtitle {
-    font-size: 0.8rem;
+    display: none;
   }
 
-  #model-display {
-    font-size: 0.8rem;
-    padding: 6px 12px;
+  /* Sidebar */
+  .settings-sidebar {
+    width: 90%;
+    max-width: 300px;
   }
 
-  /* Settings */
-  .settings-panel {
-    padding: var(--space-sm) var(--space-md);
+  .sidebar-header {
+    padding: var(--space-md);
   }
 
-  .settings-header h3 {
-    font-size: 1rem;
+  .sidebar-content {
+    padding: var(--space-md);
   }
 
   /* Chat */
@@ -190,12 +211,8 @@
 
 /* === MOBILE EXTRA SMALL (< 480px) === */
 @media (max-width: 479px) {
-  body {
-    padding: 5px;
-  }
-
   .container {
-    height: 98vh;
+    height: 100vh;
   }
 
   .header {
@@ -203,11 +220,18 @@
   }
 
   .header-content h1 {
-    font-size: 1.2rem;
+    font-size: 1.1rem;
   }
 
-  .settings-panel {
-    padding: var(--space-sm);
+  .btn-sidebar-toggle {
+    width: 38px;
+    height: 38px;
+    font-size: 0.95rem;
+  }
+
+  .settings-sidebar {
+    width: 95%;
+    max-width: 280px;
   }
 
   .chat-messages {
@@ -221,12 +245,8 @@
 
 /* === LANDSCAPE MOBILE (height < 500px) === */
 @media (max-height: 500px) and (orientation: landscape) {
-  body {
-    padding: var(--space-sm);
-  }
-
   .container {
-    height: 95vh;
+    height: 100vh;
   }
 
   .header {
@@ -234,7 +254,7 @@
   }
 
   .header-content h1 {
-    font-size: 1.2rem;
+    font-size: 1.1rem;
   }
 
   .subtitle {
@@ -250,13 +270,20 @@
   }
 
   .footer {
-    padding: var(--space-xs) var(--space-md);
-    font-size: 0.75rem;
+    display: none;
+  }
+
+  /* Sidebar height adjustment for landscape */
+  .settings-sidebar {
+    height: 100vh;
+  }
+
+  .sidebar-content {
+    max-height: calc(100vh - 60px);
   }
 }
 
 /* === MOBILE KEYBOARD ADJUSTMENTS === */
-/* When virtual keyboard is open on mobile */
 @media (max-width: 767px) {
   /* Fix input at bottom when keyboard opens */
   .input-container {
@@ -286,17 +313,19 @@
   /* Remove hover effects on touch devices */
   .btn:hover,
   .btn-clear:hover,
-  .btn-settings:hover,
   .btn-theme:hover,
-  .btn-send:hover {
+  .btn-send:hover,
+  .btn-sidebar-toggle:hover,
+  .btn-sidebar-close:hover {
     transform: none;
   }
 
   /* Add active state for touch feedback */
   .btn:active,
   .btn-clear:active,
-  .btn-settings:active,
-  .btn-theme:active {
+  .btn-theme:active,
+  .btn-sidebar-toggle:active,
+  .btn-sidebar-close:active {
     opacity: 0.8;
     transform: scale(0.98);
   }
@@ -304,18 +333,33 @@
   /* Increase tap target sizes */
   button,
   select,
-  input[type="submit"] {
+  input[type="submit"],
+  input[type="range"] {
     min-height: 44px;
-    min-width: 44px;
   }
 
   /* Better spacing for touch */
   .header-actions {
-    gap: var(--space-md);
+    gap: var(--space-sm);
   }
 
   .input-wrapper {
     gap: var(--space-md);
+  }
+
+  /* Range inputs need larger touch targets */
+  input[type="range"] {
+    height: 24px;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
   }
 }
 
@@ -326,6 +370,19 @@
     padding: 0;
   }
 
+  .app-container {
+    display: block;
+  }
+
+  .settings-sidebar,
+  .sidebar-overlay {
+    display: none !important;
+  }
+
+  .main-content {
+    margin-left: 0 !important;
+  }
+
   .container {
     height: auto;
     box-shadow: none;
@@ -334,13 +391,13 @@
 
   .header,
   .input-container,
-  .footer,
-  .settings-panel {
+  .footer {
     display: none;
   }
 
   .chat-messages {
     padding: 0;
+    overflow: visible;
   }
 
   .message {

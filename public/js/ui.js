@@ -2,11 +2,11 @@
  * UI Module
  *
  * Handles all DOM manipulation and UI updates
- * Manages messages, settings panel, theme toggling, and input handling
+ * Manages messages, settings sidebar, theme toggling, and input handling
  */
 
 import { escapeHtml, formatTime, generateId, scrollToElement } from './utils.js';
-import { getTheme, setTheme, getSystemPrompt, setSystemPrompt } from './storage.js';
+import { getTheme, setTheme, getSystemPrompt, setSystemPrompt, getAdvancedParams, setAdvancedParams, DEFAULT_ADVANCED_PARAMS, getShowTokenUsage, setShowTokenUsage } from './storage.js';
 import { renderAIMessage } from './markdown.js';
 
 /**
@@ -14,7 +14,8 @@ import { renderAIMessage } from './markdown.js';
  */
 export const state = {
   isStreaming: false,
-  isSettingsOpen: false,
+  isSidebarOpen: false,
+  isAdvancedParamsOpen: true,
   currentTheme: getTheme()
 };
 
@@ -28,6 +29,7 @@ let elements = {};
  */
 export function initElements() {
   elements = {
+    // Chat elements
     chatMessages: document.getElementById('chat-messages'),
     messageInput: document.getElementById('message-input'),
     sendButton: document.getElementById('send-button'),
@@ -35,13 +37,35 @@ export function initElements() {
     typingIndicator: document.getElementById('typing-indicator'),
     modelSelect: document.getElementById('model-select'),
     modelDisplay: document.getElementById('model-display'),
-    settingsToggle: document.getElementById('settings-toggle'),
-    settingsPanel: document.getElementById('settings-panel'),
-    closeSettingsButton: document.getElementById('close-settings'),
-    saveSettingsButton: document.getElementById('save-settings'),
-    resetPromptButton: document.getElementById('reset-prompt'),
+
+    // Sidebar elements
+    settingsSidebar: document.getElementById('settings-sidebar'),
+    sidebarToggle: document.getElementById('sidebar-toggle'),
+    sidebarClose: document.getElementById('sidebar-close'),
+    sidebarOverlay: document.getElementById('sidebar-overlay'),
+    mainContent: document.querySelector('.main-content'),
+
+    // System prompt
     systemPromptInput: document.getElementById('system-prompt-input'),
     systemPromptCharCount: document.getElementById('system-prompt-char-count'),
+
+    // Advanced parameters
+    advancedToggle: document.getElementById('advanced-toggle'),
+    advancedParams: document.getElementById('advanced-params'),
+    temperatureInput: document.getElementById('temperature'),
+    temperatureValue: document.getElementById('temperature-value'),
+    topPInput: document.getElementById('top-p'),
+    topPValue: document.getElementById('top-p-value'),
+    topKInput: document.getElementById('top-k'),
+    topKValue: document.getElementById('top-k-value'),
+    maxTokensInput: document.getElementById('max-tokens'),
+    maxTokensValue: document.getElementById('max-tokens-value'),
+    resetSettingsButton: document.getElementById('reset-settings'),
+
+    // Display options
+    showTokenUsageToggle: document.getElementById('show-token-usage'),
+
+    // Theme
     themeToggle: document.getElementById('theme-toggle'),
     themeIcon: document.getElementById('theme-icon')
   };
@@ -213,36 +237,159 @@ export function setInputDisabled(disabled) {
 }
 
 /**
- * Toggle settings panel
+ * Open settings sidebar
  */
-export function toggleSettings() {
-  state.isSettingsOpen = !state.isSettingsOpen;
+export function openSidebar() {
+  state.isSidebarOpen = true;
+  elements.settingsSidebar.classList.remove('collapsed');
+  elements.sidebarToggle.classList.add('active');
+  elements.sidebarOverlay.classList.add('visible');
 
-  if (state.isSettingsOpen) {
-    elements.settingsPanel.classList.remove('hidden');
-    elements.settingsToggle.classList.add('active');
+  // On larger screens, shift main content
+  if (window.innerWidth >= 1024) {
+    elements.mainContent.classList.add('sidebar-open');
+  }
 
-    // Load current system prompt
-    const savedPrompt = getSystemPrompt();
-    if (savedPrompt) {
-      elements.systemPromptInput.value = savedPrompt;
-    }
+  // Load current settings
+  loadSettingsToUI();
+}
 
-    updateCharCount();
-    autoResizeTextarea(elements.systemPromptInput);
+/**
+ * Close settings sidebar
+ */
+export function closeSidebar() {
+  state.isSidebarOpen = false;
+  elements.settingsSidebar.classList.add('collapsed');
+  elements.sidebarToggle.classList.remove('active');
+  elements.sidebarOverlay.classList.remove('visible');
+  elements.mainContent.classList.remove('sidebar-open');
+
+  // Save settings when closing
+  saveSettingsFromUI();
+}
+
+/**
+ * Toggle settings sidebar
+ */
+export function toggleSidebar() {
+  if (state.isSidebarOpen) {
+    closeSidebar();
   } else {
-    elements.settingsPanel.classList.add('hidden');
-    elements.settingsToggle.classList.remove('active');
+    openSidebar();
   }
 }
 
 /**
- * Close settings panel
+ * Toggle advanced parameters section
  */
-export function closeSettings() {
-  state.isSettingsOpen = false;
-  elements.settingsPanel.classList.add('hidden');
-  elements.settingsToggle.classList.remove('active');
+export function toggleAdvancedParams() {
+  state.isAdvancedParamsOpen = !state.isAdvancedParamsOpen;
+
+  if (state.isAdvancedParamsOpen) {
+    elements.advancedParams.classList.remove('collapsed');
+    elements.advancedToggle.classList.remove('collapsed');
+  } else {
+    elements.advancedParams.classList.add('collapsed');
+    elements.advancedToggle.classList.add('collapsed');
+  }
+}
+
+/**
+ * Load settings from storage to UI
+ */
+export function loadSettingsToUI() {
+  // Load system prompt
+  const savedPrompt = getSystemPrompt();
+  if (savedPrompt) {
+    elements.systemPromptInput.value = savedPrompt;
+  }
+  updateCharCount();
+
+  // Load advanced parameters
+  const params = getAdvancedParams();
+
+  elements.temperatureInput.value = params.temperature;
+  elements.temperatureValue.textContent = params.temperature.toFixed(1);
+
+  elements.topPInput.value = params.topP;
+  elements.topPValue.textContent = params.topP.toFixed(2);
+
+  elements.topKInput.value = params.topK;
+  elements.topKValue.textContent = params.topK;
+
+  elements.maxTokensInput.value = params.maxTokens;
+  elements.maxTokensValue.textContent = params.maxTokens;
+}
+
+/**
+ * Save settings from UI to storage
+ */
+export function saveSettingsFromUI() {
+  // Save system prompt
+  const prompt = elements.systemPromptInput.value.trim();
+  if (prompt) {
+    setSystemPrompt(prompt);
+  }
+
+  // Save advanced parameters
+  const params = {
+    temperature: parseFloat(elements.temperatureInput.value),
+    topP: parseFloat(elements.topPInput.value),
+    topK: parseInt(elements.topKInput.value),
+    maxTokens: parseInt(elements.maxTokensInput.value)
+  };
+  setAdvancedParams(params);
+}
+
+/**
+ * Reset all settings to defaults
+ */
+export function resetSettings() {
+  // Reset system prompt
+  elements.systemPromptInput.value = '';
+  setSystemPrompt('');
+  updateCharCount();
+
+  // Reset advanced parameters
+  setAdvancedParams(DEFAULT_ADVANCED_PARAMS);
+
+  // Update UI
+  elements.temperatureInput.value = DEFAULT_ADVANCED_PARAMS.temperature;
+  elements.temperatureValue.textContent = DEFAULT_ADVANCED_PARAMS.temperature.toFixed(1);
+
+  elements.topPInput.value = DEFAULT_ADVANCED_PARAMS.topP;
+  elements.topPValue.textContent = DEFAULT_ADVANCED_PARAMS.topP.toFixed(2);
+
+  elements.topKInput.value = DEFAULT_ADVANCED_PARAMS.topK;
+  elements.topKValue.textContent = DEFAULT_ADVANCED_PARAMS.topK;
+
+  elements.maxTokensInput.value = DEFAULT_ADVANCED_PARAMS.maxTokens;
+  elements.maxTokensValue.textContent = DEFAULT_ADVANCED_PARAMS.maxTokens;
+
+  addSystemMessage('Settings reset to defaults.', 'info');
+}
+
+/**
+ * Update parameter display value
+ *
+ * @param {string} param - Parameter name
+ * @param {number} value - Parameter value
+ */
+export function updateParamDisplay(param, value) {
+  switch (param) {
+    case 'temperature':
+      elements.temperatureValue.textContent = parseFloat(value).toFixed(1);
+      break;
+    case 'topP':
+      elements.topPValue.textContent = parseFloat(value).toFixed(2);
+      break;
+    case 'topK':
+      elements.topKValue.textContent = parseInt(value);
+      break;
+    case 'maxTokens':
+      elements.maxTokensValue.textContent = parseInt(value);
+      break;
+  }
 }
 
 /**
@@ -251,7 +398,7 @@ export function closeSettings() {
 export function updateCharCount() {
   const text = elements.systemPromptInput.value;
   const length = text.length;
-  const maxLength = 1000;
+  const maxLength = 10000;
 
   elements.systemPromptCharCount.textContent = `${length}/${maxLength}`;
 
@@ -382,7 +529,98 @@ export function getSystemPromptValue() {
 export function setSystemPromptValue(prompt) {
   elements.systemPromptInput.value = prompt;
   updateCharCount();
-  autoResizeTextarea(elements.systemPromptInput);
+}
+
+/**
+ * Get advanced parameters from UI
+ *
+ * @returns {Object} Advanced parameters
+ */
+export function getAdvancedParamsFromUI() {
+  return {
+    temperature: parseFloat(elements.temperatureInput.value),
+    topP: parseFloat(elements.topPInput.value),
+    topK: parseInt(elements.topKInput.value),
+    maxTokens: parseInt(elements.maxTokensInput.value)
+  };
+}
+
+/**
+ * Load token usage toggle state from storage
+ */
+export function loadShowTokenUsageToggle() {
+  const showTokenUsage = getShowTokenUsage();
+  if (elements.showTokenUsageToggle) {
+    elements.showTokenUsageToggle.checked = showTokenUsage;
+  }
+}
+
+/**
+ * Save token usage toggle state to storage
+ */
+export function saveShowTokenUsageToggle() {
+  if (elements.showTokenUsageToggle) {
+    setShowTokenUsage(elements.showTokenUsageToggle.checked);
+  }
+}
+
+/**
+ * Check if token usage should be displayed
+ *
+ * @returns {boolean} Whether to show token usage
+ */
+export function shouldShowTokenUsage() {
+  return getShowTokenUsage();
+}
+
+/**
+ * Add token usage info to a message
+ *
+ * @param {string} messageId - Message ID
+ * @param {Object} usage - Usage data object
+ */
+export function addTokenUsageToMessage(messageId, usage) {
+  if (!shouldShowTokenUsage() || !usage) {
+    return;
+  }
+
+  const messageElement = document.getElementById(messageId);
+  if (!messageElement) {
+    return;
+  }
+
+  const messageContent = messageElement.querySelector('.message-content');
+  if (!messageContent) {
+    return;
+  }
+
+  // Remove existing token info if any
+  const existingInfo = messageContent.querySelector('.token-usage-info');
+  if (existingInfo) {
+    existingInfo.remove();
+  }
+
+  // Create token usage info element
+  const tokenInfo = document.createElement('div');
+  tokenInfo.className = 'token-usage-info';
+
+  const estimatedLabel = usage.estimated ? ' <span class="estimated">(est.)</span>' : '';
+  const costDisplay = usage.totalCost === 0 ? 'Free' : `$${usage.totalCost.toFixed(6)}`;
+
+  tokenInfo.innerHTML = `
+    <i class="fas fa-chart-bar"></i>
+    <span class="tokens">${usage.totalTokens} tokens${estimatedLabel}</span>
+    <span class="separator">|</span>
+    <span class="cost">${costDisplay}</span>
+  `;
+
+  // Insert before the message time
+  const messageTime = messageContent.querySelector('.message-time');
+  if (messageTime) {
+    messageContent.insertBefore(tokenInfo, messageTime);
+  } else {
+    messageContent.appendChild(tokenInfo);
+  }
 }
 
 export { elements };

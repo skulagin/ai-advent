@@ -2,12 +2,16 @@
  * Chat Route
  *
  * Handles chat completions with streaming responses from OpenRouter API
+ * Supports advanced parameters: temperature, top_p, top_k, max_tokens
+ * Includes token usage tracking and cost estimation
  */
 
 const express = require('express');
 const router = express.Router();
 const { buildRequestBody, validateSystemPrompt } = require('../utils/systemPromptFormatter');
 const { asyncHandler, validationError } = require('../middleware/errorHandler');
+const { estimateTokens, estimateMessagesTokens, calculateCost } = require('../utils/tokenEstimator');
+const { getModelById } = require('../../config/models');
 
 /**
  * POST /api/chat
@@ -18,11 +22,15 @@ const { asyncHandler, validationError } = require('../middleware/errorHandler');
  * - messages (array, required): Array of message objects with role and content
  * - model (string, optional): AI model to use
  * - systemPrompt (string, optional): Custom system prompt
+ * - temperature (number, optional): Temperature for generation (0-2)
+ * - top_p (number, optional): Top-P nucleus sampling (0-1)
+ * - top_k (number, optional): Top-K sampling (0-100)
+ * - max_tokens (number, optional): Maximum tokens to generate
  *
- * Response: Server-Sent Events (SSE) stream
+ * Response: Server-Sent Events (SSE) stream with usage data at the end
  */
 router.post('/', asyncHandler(async (req, res) => {
-  const { messages, model, systemPrompt } = req.body;
+  const { messages, model, systemPrompt, temperature, top_p, top_k, max_tokens } = req.body;
 
   // Validate required fields
   if (!messages || !Array.isArray(messages) || messages.length === 0) {
@@ -48,8 +56,28 @@ router.post('/', asyncHandler(async (req, res) => {
     }
   }
 
+  // Validate advanced parameters
+  if (temperature !== undefined && (typeof temperature !== 'number' || temperature < 0 || temperature > 2)) {
+    throw validationError('temperature', 'Temperature must be a number between 0 and 2');
+  }
+
+  if (top_p !== undefined && (typeof top_p !== 'number' || top_p < 0 || top_p > 1)) {
+    throw validationError('top_p', 'Top-P must be a number between 0 and 1');
+  }
+
+  if (top_k !== undefined && (typeof top_k !== 'number' || top_k < 0 || top_k > 100)) {
+    throw validationError('top_k', 'Top-K must be a number between 0 and 100');
+  }
+
+  if (max_tokens !== undefined && (typeof max_tokens !== 'number' || max_tokens < 1 || max_tokens > 128000)) {
+    throw validationError('max_tokens', 'Max tokens must be a number between 1 and 128000');
+  }
+
   // Use provided model or default from environment
-  const aiModel = model || process.env.DEFAULT_MODEL || 'google/gemini-2.0-flash-001';
+  const aiModel = model || process.env.DEFAULT_MODEL || 'deepseek/deepseek-r1:free';
+
+  // Get model metadata for pricing
+  const modelMetadata = getModelById(aiModel);
 
   // Log request (sanitize for security)
   const lastMessage = messages[messages.length - 1];
@@ -59,8 +87,29 @@ router.post('/', asyncHandler(async (req, res) => {
     console.log(`[Chat] Using custom system prompt (${systemPrompt.length} chars)`);
   }
 
-  // Build request body for OpenRouter
+  // Build base request body for OpenRouter
   const requestBody = buildRequestBody(messages, systemPrompt, aiModel);
+
+  // Add advanced parameters if provided
+  if (temperature !== undefined) {
+    requestBody.temperature = temperature;
+    console.log(`[Chat] Temperature: ${temperature}`);
+  }
+
+  if (top_p !== undefined) {
+    requestBody.top_p = top_p;
+    console.log(`[Chat] Top-P: ${top_p}`);
+  }
+
+  if (top_k !== undefined && top_k > 0) {
+    requestBody.top_k = top_k;
+    console.log(`[Chat] Top-K: ${top_k}`);
+  }
+
+  if (max_tokens !== undefined) {
+    requestBody.max_tokens = max_tokens;
+    console.log(`[Chat] Max tokens: ${max_tokens}`);
+  }
 
   // Prepare headers for OpenRouter API
   const headers = {
@@ -111,6 +160,10 @@ router.post('/', asyncHandler(async (req, res) => {
 
   let totalChunks = 0;
   let totalContent = '';
+  let usageData = null;
+
+  // Estimate prompt tokens for fallback
+  const estimatedPromptTokens = estimateMessagesTokens(messages, systemPrompt);
 
   try {
     // Stream chunks to client
@@ -128,13 +181,43 @@ router.post('/', asyncHandler(async (req, res) => {
 
           // Check for stream end
           if (data === '[DONE]') {
+            // Calculate usage data before sending DONE
+            let finalUsage;
+
+            if (usageData) {
+              // Use actual usage data from API
+              finalUsage = calculateCost(
+                usageData.prompt_tokens || estimatedPromptTokens,
+                usageData.completion_tokens || estimateTokens(totalContent),
+                modelMetadata?.pricing || { prompt: 'Free', completion: 'Free' }
+              );
+            } else {
+              // Fallback to estimation
+              const estimatedCompletionTokens = estimateTokens(totalContent);
+              finalUsage = calculateCost(
+                estimatedPromptTokens,
+                estimatedCompletionTokens,
+                modelMetadata?.pricing || { prompt: 'Free', completion: 'Free' }
+              );
+              finalUsage.estimated = true;
+            }
+
+            // Send usage data before DONE
+            res.write(`data: ${JSON.stringify({ usage: finalUsage })}\n\n`);
             res.write('data: [DONE]\n\n');
-            console.log(`[Chat] Stream completed. Total chunks: ${totalChunks}, Total content length: ${totalContent.length} chars`);
+
+            console.log(`[Chat] Stream completed. Tokens: ${finalUsage.totalTokens} (prompt: ${finalUsage.promptTokens}, completion: ${finalUsage.completionTokens}), Cost: ${finalUsage.formatted}`);
             break;
           }
 
           try {
             const parsed = JSON.parse(data);
+
+            // Check for usage data in the response
+            if (parsed.usage) {
+              usageData = parsed.usage;
+            }
+
             const content = parsed.choices?.[0]?.delta?.content || '';
 
             if (content) {

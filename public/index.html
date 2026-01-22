@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>Simple Chatbot - AI Assistant powered by OpenRouter</title>
-    <meta name="description" content="Simple AI chatbot interface powered by OpenRouter API with support for multiple AI models including Claude, GPT, Gemini, and more.">
+    <meta name="description" content="AI chatbot interface powered by OpenRouter API with DeepSeek and free models including Gemini, Llama, and more.">
     <meta name="theme-color" content="#667eea">
 
     <!-- Prevent FOUC by loading theme before render -->
@@ -33,123 +33,205 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
 </head>
 <body>
-    <div class="container">
-        <!-- Header -->
-        <header class="header">
-            <div class="header-content">
-                <h1><i class="fas fa-robot"></i> Simple Chatbot</h1>
-                <p class="subtitle">Powered by OpenRouter AI</p>
-            </div>
-            <div class="header-actions">
-                <div class="model-info">
-                    <span id="model-display">Model: Loading...</span>
-                    <button id="theme-toggle" class="btn-theme" title="Toggle dark/light theme" aria-label="Toggle theme">
-                        <i class="fas fa-moon" id="theme-icon"></i>
-                    </button>
-                    <button id="clear-chat" class="btn-clear" title="Clear chat history">
-                        <i class="fas fa-trash"></i> Clear Chat
-                    </button>
-                </div>
-                <button id="settings-toggle" class="btn-settings" title="Toggle settings">
-                    <i class="fas fa-cog"></i> Settings
-                </button>
-            </div>
-        </header>
-
-        <!-- Settings Panel -->
-        <div id="settings-panel" class="settings-panel hidden">
-            <div class="settings-header">
-                <h3><i class="fas fa-sliders-h"></i> System Prompt Settings</h3>
-                <button id="close-settings" class="btn-close-settings" title="Close settings">
+    <div class="app-container">
+        <!-- Settings Sidebar -->
+        <aside id="settings-sidebar" class="settings-sidebar collapsed">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-sliders-h"></i> Settings</h2>
+                <button id="sidebar-close" class="btn-sidebar-close" title="Close sidebar">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <div class="settings-content">
-                <div class="settings-group">
-                    <label for="system-prompt-input">
-                        <i class="fas fa-comment-dots"></i> Custom System Prompt
-                        <span class="char-count" id="system-prompt-char-count">0/1000</span>
-                    </label>
+
+            <div class="sidebar-content">
+                <!-- System Prompt Section -->
+                <div class="sidebar-section">
+                    <div class="section-header">
+                        <h3><i class="fas fa-comment-dots"></i> System Prompt</h3>
+                        <span class="char-count" id="system-prompt-char-count">0/10000</span>
+                    </div>
                     <textarea
                         id="system-prompt-input"
-                        placeholder="Enter a custom system prompt for the AI (e.g., 'You are a helpful AI assistant.')"
-                        rows="4"
+                        placeholder="Enter a custom system prompt for the AI...&#10;&#10;Example: You are a helpful AI assistant specialized in coding."
+                        rows="6"
                     ></textarea>
-                    <div class="settings-help">
-                        The system prompt helps define the AI's behavior and personality. Leave empty to use default.
+                    <div class="section-help">
+                        Define the AI's behavior and personality. Leave empty for default.
                     </div>
                 </div>
-                <div class="settings-buttons">
-                    <button id="reset-prompt" class="btn-reset" title="Reset to default prompt">
-                        <i class="fas fa-undo"></i> Reset to Default
-                    </button>
-                    <button id="save-settings" class="btn-save" title="Save and close settings">
-                        <i class="fas fa-check"></i> Save & Close
+
+                <!-- Advanced Parameters Section -->
+                <div class="sidebar-section">
+                    <div class="section-header collapsible" id="advanced-toggle">
+                        <h3><i class="fas fa-cogs"></i> Advanced Parameters</h3>
+                        <i class="fas fa-chevron-down toggle-icon"></i>
+                    </div>
+                    <div class="advanced-params" id="advanced-params">
+                        <!-- Temperature -->
+                        <div class="param-group">
+                            <div class="param-header">
+                                <label for="temperature">Temperature</label>
+                                <span class="param-value" id="temperature-value">0.7</span>
+                            </div>
+                            <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.7">
+                            <div class="param-help">
+                                Controls randomness. Lower = focused, higher = creative.
+                            </div>
+                        </div>
+
+                        <!-- Top-P -->
+                        <div class="param-group">
+                            <div class="param-header">
+                                <label for="top-p">Top-P (Nucleus Sampling)</label>
+                                <span class="param-value" id="top-p-value">1.0</span>
+                            </div>
+                            <input type="range" id="top-p" min="0" max="1" step="0.05" value="1.0">
+                            <div class="param-help">
+                                Cumulative probability cutoff. Lower = more focused.
+                            </div>
+                        </div>
+
+                        <!-- Top-K -->
+                        <div class="param-group">
+                            <div class="param-header">
+                                <label for="top-k">Top-K</label>
+                                <span class="param-value" id="top-k-value">0</span>
+                            </div>
+                            <input type="range" id="top-k" min="0" max="100" step="1" value="0">
+                            <div class="param-help">
+                                Limits token choices. 0 = disabled (use Top-P only).
+                            </div>
+                        </div>
+
+                        <!-- Max Tokens -->
+                        <div class="param-group">
+                            <div class="param-header">
+                                <label for="max-tokens">Max Tokens</label>
+                                <span class="param-value" id="max-tokens-value">4096</span>
+                            </div>
+                            <input type="range" id="max-tokens" min="256" max="16384" step="256" value="4096">
+                            <div class="param-help">
+                                Maximum response length in tokens.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Display Options Section -->
+                <div class="sidebar-section">
+                    <div class="section-header">
+                        <h3><i class="fas fa-eye"></i> Display Options</h3>
+                    </div>
+                    <div class="toggle-option">
+                        <label for="show-token-usage" class="toggle-label">
+                            <span class="toggle-text">Show Token Usage & Cost</span>
+                            <span class="toggle-help">Display tokens used and price below AI responses</span>
+                        </label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="show-token-usage">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Actions Section -->
+                <div class="sidebar-section sidebar-actions">
+                    <button id="reset-settings" class="btn-reset" title="Reset all settings to defaults">
+                        <i class="fas fa-undo"></i> Reset to Defaults
                     </button>
                 </div>
             </div>
-        </div>
+        </aside>
 
-        <!-- Chat Container -->
-        <div class="chat-container">
-            <div id="chat-messages" class="chat-messages">
-                <!-- Welcome message -->
-                <div class="message ai-message">
-                    <div class="message-content">
-                        <div class="message-sender">
-                            <i class="fas fa-robot"></i> AI Assistant
-                        </div>
-                        <div class="message-text">
-                            Hello! I'm your AI assistant. How can I help you today?
-                        </div>
-                        <div class="message-time">
-                            Just now
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <div class="container">
+                <!-- Header -->
+                <header class="header">
+                    <div class="header-left">
+                        <button id="sidebar-toggle" class="btn-sidebar-toggle" title="Toggle settings">
+                            <i class="fas fa-bars"></i>
+                        </button>
+                        <div class="header-content">
+                            <h1><i class="fas fa-robot"></i> Simple Chatbot</h1>
+                            <p class="subtitle">DeepSeek + Free Models via OpenRouter</p>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <!-- Input Area -->
-            <div class="input-container">
-                <form id="chat-form">
-                    <div class="input-wrapper">
-                        <textarea
-                            id="message-input"
-                            placeholder="Type your message here... (Shift+Enter for new line, Enter to send)"
-                            rows="1"
-                            autofocus
-                        ></textarea>
-                        <button type="submit" id="send-button" class="btn-send" title="Send message">
-                            <i class="fas fa-paper-plane"></i>
+                    <div class="header-actions">
+                        <div class="model-info">
+                            <span id="model-display">Model: Loading...</span>
+                        </div>
+                        <button id="theme-toggle" class="btn-theme" title="Toggle dark/light theme" aria-label="Toggle theme">
+                            <i class="fas fa-moon" id="theme-icon"></i>
+                        </button>
+                        <button id="clear-chat" class="btn-clear" title="Clear chat history">
+                            <i class="fas fa-trash"></i>
                         </button>
                     </div>
-                    <div class="input-footer">
-                        <div class="model-selector">
-                            <label for="model-select">Model:</label>
-                            <select id="model-select">
-                                <option value="">Using default model</option>
-                            </select>
-                        </div>
-                        <div class="typing-indicator" id="typing-indicator" style="display: none;">
-                            <i class="fas fa-circle-notch fa-spin"></i> AI is typing...
+                </header>
+
+                <!-- Chat Container -->
+                <div class="chat-container">
+                    <div id="chat-messages" class="chat-messages">
+                        <!-- Welcome message -->
+                        <div class="message ai-message">
+                            <div class="message-content">
+                                <div class="message-sender">
+                                    <i class="fas fa-robot"></i> AI Assistant
+                                </div>
+                                <div class="message-text">
+                                    Hello! I'm your AI assistant powered by DeepSeek and other free models. How can I help you today?
+                                </div>
+                                <div class="message-time">
+                                    Just now
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </form>
-            </div>
-        </div>
 
-        <!-- Footer -->
-        <footer class="footer">
-            <p>
-                <i class="fas fa-info-circle"></i>
-                This chatbot uses the OpenRouter API.
-                <a href="https://openrouter.ai/docs" target="_blank">Learn more</a>
-            </p>
-            <p class="footer-note">
-                Messages are not saved after you refresh the page.
-            </p>
-        </footer>
+                    <!-- Input Area -->
+                    <div class="input-container">
+                        <form id="chat-form">
+                            <div class="input-wrapper">
+                                <textarea
+                                    id="message-input"
+                                    placeholder="Type your message here... (Shift+Enter for new line, Enter to send)"
+                                    rows="1"
+                                    autofocus
+                                ></textarea>
+                                <button type="submit" id="send-button" class="btn-send" title="Send message">
+                                    <i class="fas fa-paper-plane"></i>
+                                </button>
+                            </div>
+                            <div class="input-footer">
+                                <div class="model-selector">
+                                    <label for="model-select">Model:</label>
+                                    <select id="model-select">
+                                        <option value="">Using default model</option>
+                                    </select>
+                                </div>
+                                <div class="typing-indicator" id="typing-indicator" style="display: none;">
+                                    <i class="fas fa-circle-notch fa-spin"></i> AI is typing...
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <footer class="footer">
+                    <p>
+                        <i class="fas fa-info-circle"></i>
+                        Powered by <a href="https://openrouter.ai/docs" target="_blank">OpenRouter API</a> |
+                        DeepSeek + Free Models
+                    </p>
+                </footer>
+            </div>
+        </main>
     </div>
+
+    <!-- Sidebar Overlay (for mobile) -->
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
 
     <!-- Markdown rendering libraries -->
     <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>

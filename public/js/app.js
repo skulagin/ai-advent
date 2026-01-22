@@ -13,7 +13,9 @@ import {
   getConversationHistory,
   setConversationHistory,
   addToConversationHistory,
-  clearConversationHistory
+  clearConversationHistory,
+  getAdvancedParams,
+  setAdvancedParams
 } from './storage.js';
 import { debounce } from './utils.js';
 
@@ -45,6 +47,12 @@ export async function init() {
 
   // Initialize system prompt
   initializeSystemPrompt();
+
+  // Load settings to UI
+  ui.loadSettingsToUI();
+
+  // Load token usage toggle state
+  ui.loadShowTokenUsageToggle();
 
   // Focus input
   ui.focusInput();
@@ -83,20 +91,70 @@ function setupEventListeners() {
   // Clear chat button
   elements.clearChatButton.addEventListener('click', handleClearChat);
 
-  // Settings toggle
-  elements.settingsToggle.addEventListener('click', ui.toggleSettings);
-  elements.closeSettingsButton.addEventListener('click', ui.closeSettings);
-  elements.saveSettingsButton.addEventListener('click', handleSaveSettings);
-  elements.resetPromptButton.addEventListener('click', handleResetPrompt);
+  // Sidebar toggle
+  elements.sidebarToggle.addEventListener('click', ui.toggleSidebar);
+  elements.sidebarClose.addEventListener('click', ui.closeSidebar);
+  elements.sidebarOverlay.addEventListener('click', ui.closeSidebar);
+
+  // Advanced parameters toggle
+  elements.advancedToggle.addEventListener('click', ui.toggleAdvancedParams);
 
   // System prompt input
   elements.systemPromptInput.addEventListener('input', ui.updateCharCount);
-  elements.systemPromptInput.addEventListener('input', debounce(() => {
-    ui.autoResizeTextarea(elements.systemPromptInput, 200);
-  }, 100));
+  elements.systemPromptInput.addEventListener('change', () => {
+    const prompt = elements.systemPromptInput.value.trim();
+    setSystemPrompt(prompt);
+  });
+
+  // Advanced parameter inputs - update display and save on change
+  elements.temperatureInput.addEventListener('input', (e) => {
+    ui.updateParamDisplay('temperature', e.target.value);
+  });
+  elements.temperatureInput.addEventListener('change', saveAdvancedParams);
+
+  elements.topPInput.addEventListener('input', (e) => {
+    ui.updateParamDisplay('topP', e.target.value);
+  });
+  elements.topPInput.addEventListener('change', saveAdvancedParams);
+
+  elements.topKInput.addEventListener('input', (e) => {
+    ui.updateParamDisplay('topK', e.target.value);
+  });
+  elements.topKInput.addEventListener('change', saveAdvancedParams);
+
+  elements.maxTokensInput.addEventListener('input', (e) => {
+    ui.updateParamDisplay('maxTokens', e.target.value);
+  });
+  elements.maxTokensInput.addEventListener('change', saveAdvancedParams);
+
+  // Reset settings button
+  elements.resetSettingsButton.addEventListener('click', ui.resetSettings);
+
+  // Token usage toggle
+  if (elements.showTokenUsageToggle) {
+    elements.showTokenUsageToggle.addEventListener('change', ui.saveShowTokenUsageToggle);
+  }
 
   // Theme toggle
   elements.themeToggle.addEventListener('click', ui.toggleTheme);
+
+  // Handle window resize for sidebar
+  window.addEventListener('resize', debounce(() => {
+    if (ui.state.isSidebarOpen && window.innerWidth < 1024) {
+      // On mobile, sidebar overlays instead of pushing content
+      elements.mainContent.classList.remove('sidebar-open');
+    } else if (ui.state.isSidebarOpen && window.innerWidth >= 1024) {
+      elements.mainContent.classList.add('sidebar-open');
+    }
+  }, 100));
+}
+
+/**
+ * Save advanced parameters from UI
+ */
+function saveAdvancedParams() {
+  const params = ui.getAdvancedParamsFromUI();
+  setAdvancedParams(params);
 }
 
 /**
@@ -132,27 +190,39 @@ async function handleSendMessage() {
     // Get current settings
     const systemPrompt = getSystemPrompt() || appState.DEFAULT_SYSTEM_PROMPT;
     const model = ui.getSelectedModel();
+    const advancedParams = getAdvancedParams();
 
     // Get full conversation history
     const conversationHistory = getConversationHistory();
 
     // Send full conversation with streaming
     let accumulatedText = '';
+    let usageData = null;
 
     await api.sendChatMessage(
       conversationHistory,
       systemPrompt,
       model,
+      advancedParams,
       (chunk, fullText) => {
         // Update UI with each chunk
         accumulatedText = fullText;
         ui.updateAIMessage(aiMessageId, fullText, false);
       },
-      appState.currentAbortController.signal
+      appState.currentAbortController.signal,
+      (usage) => {
+        // Store usage data for display after final render
+        usageData = usage;
+      }
     );
 
     // Final update with markdown rendering
     ui.updateAIMessage(aiMessageId, accumulatedText, true);
+
+    // Display token usage if available and enabled
+    if (usageData) {
+      ui.addTokenUsageToMessage(aiMessageId, usageData);
+    }
 
     // Add AI response to conversation history
     addToConversationHistory('assistant', accumulatedText);
@@ -207,32 +277,6 @@ function handleClearChat() {
 }
 
 /**
- * Handle save settings
- */
-function handleSaveSettings() {
-  const newPrompt = ui.getSystemPromptValue();
-
-  if (newPrompt) {
-    setSystemPrompt(newPrompt);
-    ui.addSystemMessage('System prompt updated.', 'success');
-  } else {
-    setSystemPrompt(appState.DEFAULT_SYSTEM_PROMPT);
-    ui.addSystemMessage('System prompt reset to default.', 'success');
-  }
-
-  ui.closeSettings();
-}
-
-/**
- * Handle reset prompt
- */
-function handleResetPrompt() {
-  ui.setSystemPromptValue(appState.DEFAULT_SYSTEM_PROMPT);
-  setSystemPrompt(appState.DEFAULT_SYSTEM_PROMPT);
-  ui.addSystemMessage('System prompt reset to default.', 'info');
-}
-
-/**
  * Load available models from API
  */
 async function loadModels() {
@@ -257,13 +301,13 @@ async function loadModels() {
     if (formattedModels.length > 0) {
       ui.updateModelDisplay(formattedModels[0].name);
     } else {
-      ui.updateModelDisplay('Default (gemini-2.0-flash)');
+      ui.updateModelDisplay('Default (DeepSeek R1)');
     }
 
     console.log(`Loaded ${formattedModels.length} models`);
   } catch (error) {
     console.error('Failed to load models:', error);
-    ui.updateModelDisplay('Default (gemini-2.0-flash)');
+    ui.updateModelDisplay('Default (DeepSeek R1)');
   }
 }
 

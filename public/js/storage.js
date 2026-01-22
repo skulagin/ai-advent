@@ -12,7 +12,19 @@ export const STORAGE_KEYS = {
   THEME: 'chatbot-theme',
   SYSTEM_PROMPT: 'chatbotSystemPrompt',
   MODEL_PREFERENCE: 'chatbot-model-preference',
-  CONVERSATION_HISTORY: 'chatbot-conversation-history'
+  CONVERSATION_HISTORY: 'chatbot-conversation-history',
+  ADVANCED_PARAMS: 'chatbot-advanced-params',
+  SHOW_TOKEN_USAGE: 'chatbot-show-token-usage'
+};
+
+/**
+ * Default values for advanced parameters
+ */
+export const DEFAULT_ADVANCED_PARAMS = {
+  temperature: 0.7,
+  topP: 1.0,
+  topK: 0,
+  maxTokens: 4096
 };
 
 /**
@@ -149,22 +161,22 @@ export function setTheme(theme) {
 }
 
 /**
- * Get system prompt from sessionStorage
+ * Get system prompt from localStorage (persisted across sessions)
  *
  * @returns {string|null} Stored system prompt or null
  */
 export function getSystemPrompt() {
-  return getSession(STORAGE_KEYS.SYSTEM_PROMPT);
+  return getLocal(STORAGE_KEYS.SYSTEM_PROMPT);
 }
 
 /**
- * Set system prompt in sessionStorage
+ * Set system prompt in localStorage (persisted across sessions)
  *
  * @param {string} prompt - System prompt text
  * @returns {boolean} Success status
  */
 export function setSystemPrompt(prompt) {
-  return setSession(STORAGE_KEYS.SYSTEM_PROMPT, prompt);
+  return setLocal(STORAGE_KEYS.SYSTEM_PROMPT, prompt);
 }
 
 /**
@@ -184,6 +196,64 @@ export function getModelPreference() {
  */
 export function setModelPreference(modelId) {
   return setLocal(STORAGE_KEYS.MODEL_PREFERENCE, modelId);
+}
+
+/**
+ * Get advanced parameters from localStorage
+ *
+ * @returns {Object} Advanced parameters object
+ */
+export function getAdvancedParams() {
+  try {
+    const paramsJson = getLocal(STORAGE_KEYS.ADVANCED_PARAMS);
+    if (!paramsJson) {
+      return { ...DEFAULT_ADVANCED_PARAMS };
+    }
+    const parsed = JSON.parse(paramsJson);
+    // Merge with defaults to ensure all keys exist
+    return { ...DEFAULT_ADVANCED_PARAMS, ...parsed };
+  } catch (error) {
+    console.error('Error parsing advanced params:', error);
+    return { ...DEFAULT_ADVANCED_PARAMS };
+  }
+}
+
+/**
+ * Set advanced parameters in localStorage
+ *
+ * @param {Object} params - Advanced parameters object
+ * @returns {boolean} Success status
+ */
+export function setAdvancedParams(params) {
+  try {
+    const paramsJson = JSON.stringify(params);
+    return setLocal(STORAGE_KEYS.ADVANCED_PARAMS, paramsJson);
+  } catch (error) {
+    console.error('Error storing advanced params:', error);
+    return false;
+  }
+}
+
+/**
+ * Update a single advanced parameter
+ *
+ * @param {string} key - Parameter key (temperature, topP, topK, maxTokens)
+ * @param {number} value - Parameter value
+ * @returns {boolean} Success status
+ */
+export function updateAdvancedParam(key, value) {
+  const params = getAdvancedParams();
+  params[key] = value;
+  return setAdvancedParams(params);
+}
+
+/**
+ * Reset advanced parameters to defaults
+ *
+ * @returns {boolean} Success status
+ */
+export function resetAdvancedParams() {
+  return setAdvancedParams(DEFAULT_ADVANCED_PARAMS);
 }
 
 /**
@@ -245,4 +315,24 @@ export function addToConversationHistory(role, content) {
  */
 export function clearConversationHistory() {
   return removeSession(STORAGE_KEYS.CONVERSATION_HISTORY);
+}
+
+/**
+ * Get show token usage preference from localStorage
+ *
+ * @returns {boolean} Whether to show token usage
+ */
+export function getShowTokenUsage() {
+  const value = getLocal(STORAGE_KEYS.SHOW_TOKEN_USAGE, 'false');
+  return value === 'true';
+}
+
+/**
+ * Set show token usage preference in localStorage
+ *
+ * @param {boolean} show - Whether to show token usage
+ * @returns {boolean} Success status
+ */
+export function setShowTokenUsage(show) {
+  return setLocal(STORAGE_KEYS.SHOW_TOKEN_USAGE, show ? 'true' : 'false');
 }

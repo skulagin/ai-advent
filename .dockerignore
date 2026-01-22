@@ -1,0 +1,45 @@
+# Git
+.git
+.gitignore
+
+# Node
+node_modules
+npm-debug.log
+yarn-error.log
+
+# Environment
+.env
+.env.local
+.env.*
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+*.log
+logs
+coverage
+
+# Documentation
+*.md
+!package.json
+
+# Development files
+.editorconfig
+.eslintrc*
+.prettierrc*
+nodemon.json
+
+# Test files
+test
+tests
+*.test.js
+*.spec.js

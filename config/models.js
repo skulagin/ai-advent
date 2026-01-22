@@ -1,8 +1,8 @@
 /**
  * Model Configuration and Provider Detection
  *
- * Comprehensive list of AI models available through OpenRouter API
- * with metadata, pricing, and provider information.
+ * Curated list of 10 top models sorted by intelligence/efficiency
+ * All available through OpenRouter API
  */
 
 /**
@@ -12,12 +12,10 @@ const PROVIDERS = {
   ANTHROPIC: 'anthropic',
   OPENAI: 'openai',
   GOOGLE: 'google',
+  DEEPSEEK: 'deepseek',
   META: 'meta',
-  MISTRAL: 'mistral',
-  COHERE: 'cohere',
-  MICROSOFT: 'microsoft',
-  HUGGINGFACE: 'huggingface',
-  OTHER: 'other'
+  XIAOMI: 'xiaomi',
+  MISTRAL: 'mistral'
 };
 
 /**
@@ -32,7 +30,7 @@ const CATEGORIES = {
 };
 
 /**
- * Comprehensive model definitions
+ * Model definitions - 10 models sorted by intelligence/efficiency (highest to lowest)
  *
  * Each model includes:
  * - id: OpenRouter model identifier
@@ -42,282 +40,143 @@ const CATEGORIES = {
  * - pricing: Cost per 1M tokens (prompt/completion)
  * - contextWindow: Maximum context window in tokens
  * - capabilities: Array of model capabilities
+ * - description: Brief description of model strengths
  */
 const MODELS = [
-  // === ANTHROPIC MODELS ===
+  // 1. Claude Opus 4.5 - Elite reasoning and architecture
   {
-    id: 'anthropic/claude-opus-4.5',
+    id: 'anthropic/claude-4.5-opus',
     name: 'Claude Opus 4.5',
     provider: PROVIDERS.ANTHROPIC,
     category: CATEGORIES.FLAGSHIP,
     pricing: { prompt: '$15.00', completion: '$75.00' },
     contextWindow: 200000,
-    capabilities: ['streaming', 'vision', 'function-calling', 'extended-thinking']
-  },
-  {
-    id: 'anthropic/claude-3.5-sonnet',
-    name: 'Claude 3.5 Sonnet',
-    provider: PROVIDERS.ANTHROPIC,
-    category: CATEGORIES.PREMIUM,
-    pricing: { prompt: '$3.00', completion: '$15.00' },
-    contextWindow: 200000,
-    capabilities: ['streaming', 'vision', 'function-calling']
-  },
-  {
-    id: 'anthropic/claude-3-opus',
-    name: 'Claude 3 Opus',
-    provider: PROVIDERS.ANTHROPIC,
-    category: CATEGORIES.PREMIUM,
-    pricing: { prompt: '$15.00', completion: '$75.00' },
-    contextWindow: 200000,
-    capabilities: ['streaming', 'vision']
-  },
-  {
-    id: 'anthropic/claude-3-haiku',
-    name: 'Claude 3 Haiku',
-    provider: PROVIDERS.ANTHROPIC,
-    category: CATEGORIES.BUDGET,
-    pricing: { prompt: '$0.25', completion: '$1.25' },
-    contextWindow: 200000,
-    capabilities: ['streaming', 'vision']
+    capabilities: ['streaming', 'function-calling', 'vision', 'reasoning'],
+    description: 'The absolute elite for complex reasoning and architecture.'
   },
 
-  // === OPENAI MODELS ===
+  // 2. GPT-5.2 Pro - Speed and multi-step logic
   {
-    id: 'openai/gpt-4-turbo',
-    name: 'GPT-4 Turbo',
-    provider: PROVIDERS.OPENAI,
-    category: CATEGORIES.PREMIUM,
-    pricing: { prompt: '$10.00', completion: '$30.00' },
-    contextWindow: 128000,
-    capabilities: ['streaming', 'vision', 'function-calling']
-  },
-  {
-    id: 'openai/gpt-4',
-    name: 'GPT-4',
-    provider: PROVIDERS.OPENAI,
-    category: CATEGORIES.PREMIUM,
-    pricing: { prompt: '$30.00', completion: '$60.00' },
-    contextWindow: 8192,
-    capabilities: ['streaming', 'function-calling']
-  },
-  {
-    id: 'openai/gpt-3.5-turbo',
-    name: 'GPT-3.5 Turbo',
-    provider: PROVIDERS.OPENAI,
-    category: CATEGORIES.BUDGET,
-    pricing: { prompt: '$0.50', completion: '$1.50' },
-    contextWindow: 16385,
-    capabilities: ['streaming', 'function-calling']
-  },
-  {
-    id: 'openai/o1',
-    name: 'OpenAI o1',
+    id: 'openai/gpt-5.2-pro',
+    name: 'GPT-5.2 Pro',
     provider: PROVIDERS.OPENAI,
     category: CATEGORIES.FLAGSHIP,
-    pricing: { prompt: '$15.00', completion: '$60.00' },
-    contextWindow: 200000,
-    capabilities: ['extended-reasoning', 'streaming']
+    pricing: { prompt: '$10.00', completion: '$30.00' },
+    contextWindow: 128000,
+    capabilities: ['streaming', 'function-calling', 'vision', 'reasoning'],
+    description: 'Highest benchmark for speed and multi-step logic.'
   },
 
-  // === GOOGLE MODELS ===
+  // 3. Gemini 3 Pro - 2M context king
   {
-    id: 'google/gemini-2.5-pro',
-    name: 'Gemini 2.5 Pro',
+    id: 'google/gemini-3-pro',
+    name: 'Gemini 3 Pro',
     provider: PROVIDERS.GOOGLE,
     category: CATEGORIES.PREMIUM,
-    pricing: { prompt: '$2.50', completion: '$10.00' },
-    contextWindow: 1000000,
-    capabilities: ['streaming', 'vision', 'function-calling']
-  },
-  {
-    id: 'google/gemini-2.0-flash-001',
-    name: 'Gemini 2.0 Flash',
-    provider: PROVIDERS.GOOGLE,
-    category: CATEGORIES.FREE,
-    pricing: { prompt: 'Free', completion: 'Free' },
-    contextWindow: 32768,
-    capabilities: ['streaming', 'vision']
-  },
-  {
-    id: 'google/gemini-2.0-flash-lite-001',
-    name: 'Gemini 2.0 Flash Lite',
-    provider: PROVIDERS.GOOGLE,
-    category: CATEGORIES.FREE,
-    pricing: { prompt: 'Free', completion: 'Free' },
-    contextWindow: 32768,
-    capabilities: ['streaming']
-  },
-  {
-    id: 'google/gemini-pro',
-    name: 'Gemini Pro',
-    provider: PROVIDERS.GOOGLE,
-    category: CATEGORIES.STANDARD,
-    pricing: { prompt: '$0.50', completion: '$1.50' },
-    contextWindow: 32768,
-    capabilities: ['streaming', 'vision']
+    pricing: { prompt: '$7.00', completion: '$21.00' },
+    contextWindow: 2000000,
+    capabilities: ['streaming', 'function-calling', 'vision', 'reasoning'],
+    description: '2-million-token context king, excellent for huge codebases.'
   },
 
-  // === META LLAMA MODELS ===
+  // 4. Claude Sonnet 4.5 - Gold standard for daily development
   {
-    id: 'meta-llama/llama-3.3-70b-instruct',
-    name: 'Llama 3.3 70B Instruct',
-    provider: PROVIDERS.META,
+    id: 'anthropic/claude-4.5-sonnet',
+    name: 'Claude Sonnet 4.5',
+    provider: PROVIDERS.ANTHROPIC,
     category: CATEGORIES.STANDARD,
-    pricing: { prompt: '$0.88', completion: '$0.88' },
-    contextWindow: 128000,
-    capabilities: ['streaming']
-  },
-  {
-    id: 'meta-llama/llama-3.2-90b-vision-instruct',
-    name: 'Llama 3.2 90B Vision',
-    provider: PROVIDERS.META,
-    category: CATEGORIES.STANDARD,
-    pricing: { prompt: '$1.00', completion: '$1.00' },
-    contextWindow: 128000,
-    capabilities: ['streaming', 'vision']
-  },
-  {
-    id: 'meta-llama/llama-3.2-11b-vision-instruct',
-    name: 'Llama 3.2 11B Vision',
-    provider: PROVIDERS.META,
-    category: CATEGORIES.FREE,
-    pricing: { prompt: 'Free', completion: 'Free' },
-    contextWindow: 128000,
-    capabilities: ['streaming', 'vision']
-  },
-  {
-    id: 'meta-llama/llama-3.2-3b-instruct',
-    name: 'Llama 3.2 3B Instruct',
-    provider: PROVIDERS.META,
-    category: CATEGORIES.FREE,
-    pricing: { prompt: 'Free', completion: 'Free' },
-    contextWindow: 128000,
-    capabilities: ['streaming']
-  },
-  {
-    id: 'meta-llama/llama-3.2-1b-instruct',
-    name: 'Llama 3.2 1B Instruct',
-    provider: PROVIDERS.META,
-    category: CATEGORIES.FREE,
-    pricing: { prompt: 'Free', completion: 'Free' },
-    contextWindow: 128000,
-    capabilities: ['streaming']
-  },
-
-  // === MISTRAL MODELS ===
-  {
-    id: 'mistralai/mistral-large',
-    name: 'Mistral Large',
-    provider: PROVIDERS.MISTRAL,
-    category: CATEGORIES.PREMIUM,
-    pricing: { prompt: '$3.00', completion: '$9.00' },
-    contextWindow: 128000,
-    capabilities: ['streaming', 'function-calling']
-  },
-  {
-    id: 'mistralai/mistral-medium',
-    name: 'Mistral Medium',
-    provider: PROVIDERS.MISTRAL,
-    category: CATEGORIES.STANDARD,
-    pricing: { prompt: '$2.70', completion: '$8.10' },
-    contextWindow: 32768,
-    capabilities: ['streaming']
-  },
-  {
-    id: 'mistralai/mistral-small',
-    name: 'Mistral Small',
-    provider: PROVIDERS.MISTRAL,
-    category: CATEGORIES.BUDGET,
-    pricing: { prompt: '$1.00', completion: '$3.00' },
-    contextWindow: 32768,
-    capabilities: ['streaming']
-  },
-  {
-    id: 'mistralai/mistral-7b-instruct',
-    name: 'Mistral 7B Instruct',
-    provider: PROVIDERS.MISTRAL,
-    category: CATEGORIES.FREE,
-    pricing: { prompt: 'Free', completion: 'Free' },
-    contextWindow: 32768,
-    capabilities: ['streaming']
-  },
-
-  // === MICROSOFT MODELS ===
-  {
-    id: 'microsoft/phi-3-mini-4k-instruct',
-    name: 'Phi-3 Mini 4K',
-    provider: PROVIDERS.MICROSOFT,
-    category: CATEGORIES.FREE,
-    pricing: { prompt: 'Free', completion: 'Free' },
-    contextWindow: 4096,
-    capabilities: ['streaming']
-  },
-  {
-    id: 'microsoft/phi-3-medium-4k-instruct',
-    name: 'Phi-3 Medium 4K',
-    provider: PROVIDERS.MICROSOFT,
-    category: CATEGORIES.FREE,
-    pricing: { prompt: 'Free', completion: 'Free' },
-    contextWindow: 4096,
-    capabilities: ['streaming']
-  },
-
-  // === COHERE MODELS ===
-  {
-    id: 'cohere/command-r-plus',
-    name: 'Command R+',
-    provider: PROVIDERS.COHERE,
-    category: CATEGORIES.PREMIUM,
     pricing: { prompt: '$3.00', completion: '$15.00' },
-    contextWindow: 128000,
-    capabilities: ['streaming', 'function-calling']
-  },
-  {
-    id: 'cohere/command-r',
-    name: 'Command R',
-    provider: PROVIDERS.COHERE,
-    category: CATEGORIES.STANDARD,
-    pricing: { prompt: '$0.50', completion: '$1.50' },
-    contextWindow: 128000,
-    capabilities: ['streaming', 'function-calling']
+    contextWindow: 200000,
+    capabilities: ['streaming', 'function-calling', 'vision', 'reasoning'],
+    description: 'The gold standard for daily development and performance-to-cost.'
   },
 
-  // === OTHER POPULAR MODELS ===
+  // 5. DeepSeek R1 - Specialized reasoning with thinking output
   {
-    id: 'huggingfaceh4/zephyr-7b-beta',
-    name: 'Zephyr 7B Beta',
-    provider: PROVIDERS.HUGGINGFACE,
+    id: 'deepseek/deepseek-r1',
+    name: 'DeepSeek R1',
+    provider: PROVIDERS.DEEPSEEK,
+    category: CATEGORIES.STANDARD,
+    pricing: { prompt: '$0.55', completion: '$2.19' },
+    contextWindow: 64000,
+    capabilities: ['streaming', 'reasoning', 'function-calling'],
+    description: 'Specialized reasoning model with native "thinking" output.'
+  },
+
+  // 6. DeepSeek V3.2 - Value champion
+  {
+    id: 'deepseek/deepseek-v3.2',
+    name: 'DeepSeek V3.2',
+    provider: PROVIDERS.DEEPSEEK,
+    category: CATEGORIES.BUDGET,
+    pricing: { prompt: '$0.27', completion: '$1.10' },
+    contextWindow: 128000,
+    capabilities: ['streaming', 'function-calling', 'code'],
+    description: 'The value champion; high intelligence at ultra-low cost.'
+  },
+
+  // 7. Llama 3.3 70B - GPT-4 class, free tier
+  {
+    id: 'meta-llama/llama-3.3-70b-instruct:free',
+    name: 'Llama 3.3 70B',
+    provider: PROVIDERS.META,
     category: CATEGORIES.FREE,
     pricing: { prompt: 'Free', completion: 'Free' },
-    contextWindow: 4096,
-    capabilities: ['streaming']
-  },
-  {
-    id: 'nousresearch/hermes-3-llama-3.1-405b',
-    name: 'Hermes 3 Llama 405B',
-    provider: PROVIDERS.OTHER,
-    category: CATEGORIES.PREMIUM,
-    pricing: { prompt: '$5.00', completion: '$15.00' },
     contextWindow: 128000,
-    capabilities: ['streaming', 'function-calling']
+    capabilities: ['streaming', 'function-calling'],
+    description: 'GPT-4 class performance, typically available in the free tier.'
+  },
+
+  // 8. MiMo-V2-Flash - Efficiency King for agentic tasks
+  {
+    id: 'xiaomi/mimo-v2-flash:free',
+    name: 'MiMo-V2-Flash',
+    provider: PROVIDERS.XIAOMI,
+    category: CATEGORIES.FREE,
+    pricing: { prompt: 'Free', completion: 'Free' },
+    contextWindow: 128000,
+    capabilities: ['streaming', 'function-calling', 'agentic'],
+    description: 'The "Efficiency King" of 2026; top-ranked open-source model for agentic tasks.'
+  },
+
+  // 9. Devstral 2 2512 - Code-base orchestration specialist
+  {
+    id: 'mistralai/devstral-2512:free',
+    name: 'Devstral 2 2512',
+    provider: PROVIDERS.MISTRAL,
+    category: CATEGORIES.FREE,
+    pricing: { prompt: 'Free', completion: 'Free' },
+    contextWindow: 128000,
+    capabilities: ['streaming', 'code', 'function-calling'],
+    description: 'Specialized free model for code-base orchestration and bug fixing.'
+  },
+
+  // 10. Gemini 2.5 Flash Lite - Blazing fast for high-volume
+  {
+    id: 'google/gemini-2.5-flash-lite:free',
+    name: 'Gemini 2.5 Flash Lite',
+    provider: PROVIDERS.GOOGLE,
+    category: CATEGORIES.FREE,
+    pricing: { prompt: 'Free', completion: 'Free' },
+    contextWindow: 1000000,
+    capabilities: ['streaming', 'vision'],
+    description: 'Blazing fast, multimodal, and ideal for simple high-volume tasks.'
   }
 ];
 
 /**
  * Detect provider from model ID
  *
- * @param {string} modelId - The model identifier (e.g., 'anthropic/claude-3.5-sonnet')
+ * @param {string} modelId - The model identifier (e.g., 'anthropic/claude-4.5-opus')
  * @returns {string} Provider constant
  */
 function detectProvider(modelId) {
   if (!modelId || typeof modelId !== 'string') {
-    return PROVIDERS.OTHER;
+    return PROVIDERS.DEEPSEEK;
   }
 
   const modelLower = modelId.toLowerCase();
 
-  // Check for explicit provider prefix
   if (modelLower.startsWith('anthropic/') || modelLower.includes('claude')) {
     return PROVIDERS.ANTHROPIC;
   }
@@ -327,23 +186,20 @@ function detectProvider(modelId) {
   if (modelLower.startsWith('google/') || modelLower.includes('gemini')) {
     return PROVIDERS.GOOGLE;
   }
+  if (modelLower.startsWith('deepseek/') || modelLower.includes('deepseek')) {
+    return PROVIDERS.DEEPSEEK;
+  }
   if (modelLower.startsWith('meta-llama/') || modelLower.includes('llama')) {
     return PROVIDERS.META;
   }
-  if (modelLower.startsWith('mistral') || modelLower.includes('mistral')) {
+  if (modelLower.startsWith('xiaomi/') || modelLower.includes('mimo')) {
+    return PROVIDERS.XIAOMI;
+  }
+  if (modelLower.startsWith('mistral') || modelLower.includes('devstral')) {
     return PROVIDERS.MISTRAL;
   }
-  if (modelLower.startsWith('cohere/') || modelLower.includes('command')) {
-    return PROVIDERS.COHERE;
-  }
-  if (modelLower.startsWith('microsoft/') || modelLower.includes('phi')) {
-    return PROVIDERS.MICROSOFT;
-  }
-  if (modelLower.includes('huggingface')) {
-    return PROVIDERS.HUGGINGFACE;
-  }
 
-  return PROVIDERS.OTHER;
+  return PROVIDERS.DEEPSEEK;
 }
 
 /**
@@ -379,32 +235,35 @@ function getModelsByCategory(category) {
 /**
  * Get free models
  *
- * @returns {Array} Array of free models
+ * @returns {Array} Array of free models (bottom 4 with :free suffix)
  */
 function getFreeModels() {
-  return getModelsByCategory(CATEGORIES.FREE);
+  return MODELS.filter(model =>
+    model.category === CATEGORIES.FREE ||
+    model.id.endsWith(':free') ||
+    model.pricing.prompt === 'Free'
+  );
 }
 
 /**
- * Get popular models (recommended for general use)
+ * Get paid models
  *
- * @returns {Array} Array of popular models
+ * @returns {Array} Array of paid models (top 6)
+ */
+function getPaidModels() {
+  return MODELS.filter(model =>
+    model.pricing.prompt !== 'Free' &&
+    !model.id.endsWith(':free')
+  );
+}
+
+/**
+ * Get all models (already sorted by intelligence/efficiency)
+ *
+ * @returns {Array} Array of all models in order
  */
 function getPopularModels() {
-  const popularIds = [
-    'google/gemini-2.0-flash-001',
-    'anthropic/claude-3.5-sonnet',
-    'openai/gpt-4-turbo',
-    'meta-llama/llama-3.3-70b-instruct',
-    'mistralai/mistral-large',
-    'google/gemini-2.5-pro',
-    'anthropic/claude-3-haiku',
-    'openai/gpt-3.5-turbo'
-  ];
-
-  return popularIds
-    .map(id => getModelById(id))
-    .filter(model => model !== null);
+  return [...MODELS];
 }
 
 /**
@@ -418,9 +277,30 @@ function formatModelDisplay(model) {
 
   const pricing = model.pricing.prompt === 'Free'
     ? 'Free'
-    : `$${model.pricing.prompt}/1M tokens`;
+    : `${model.pricing.prompt}/1M tokens`;
 
   return `${model.name} (${pricing})`;
+}
+
+/**
+ * Check if a model ID corresponds to a free model
+ *
+ * @param {string} modelId - The model identifier
+ * @returns {boolean} True if the model is free
+ */
+function isFreeModel(modelId) {
+  if (!modelId) return false;
+
+  // Check if ID ends with :free
+  if (modelId.endsWith(':free')) return true;
+
+  // Check against our model list
+  const model = getModelById(modelId);
+  if (model) {
+    return model.pricing.prompt === 'Free';
+  }
+
+  return false;
 }
 
 // Export all functions and constants
@@ -433,6 +313,8 @@ module.exports = {
   getModelsByProvider,
   getModelsByCategory,
   getFreeModels,
+  getPaidModels,
   getPopularModels,
-  formatModelDisplay
+  formatModelDisplay,
+  isFreeModel
 };

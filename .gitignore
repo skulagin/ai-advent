@@ -141,4 +141,13 @@ Thumbs.db
 pm2.log
 pm2-error.log
 
-update-deploy.sh
+# Application logs
+logs/
+*.log
+
+# Docker
+.docker/
+docker-compose.override.yml
+
+# Achievements/test files
+achievements*.json
