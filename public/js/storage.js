@@ -14,7 +14,16 @@ export const STORAGE_KEYS = {
   MODEL_PREFERENCE: 'chatbot-model-preference',
   CONVERSATION_HISTORY: 'chatbot-conversation-history',
   ADVANCED_PARAMS: 'chatbot-advanced-params',
-  SHOW_TOKEN_USAGE: 'chatbot-show-token-usage'
+  SHOW_TOKEN_USAGE: 'chatbot-show-token-usage',
+  CONTEXT_COMPRESSION: 'chatbot-context-compression'
+};
+
+/**
+ * Default values for context compression settings
+ */
+export const DEFAULT_COMPRESSION_SETTINGS = {
+  enabled: false,
+  threshold: 10
 };
 
 /**
@@ -335,4 +344,52 @@ export function getShowTokenUsage() {
  */
 export function setShowTokenUsage(show) {
   return setLocal(STORAGE_KEYS.SHOW_TOKEN_USAGE, show ? 'true' : 'false');
+}
+
+/**
+ * Get context compression settings from localStorage
+ *
+ * @returns {Object} Compression settings object
+ */
+export function getCompressionSettings() {
+  try {
+    const settingsJson = getLocal(STORAGE_KEYS.CONTEXT_COMPRESSION);
+    if (!settingsJson) {
+      return { ...DEFAULT_COMPRESSION_SETTINGS };
+    }
+    const parsed = JSON.parse(settingsJson);
+    return { ...DEFAULT_COMPRESSION_SETTINGS, ...parsed };
+  } catch (error) {
+    console.error('Error parsing compression settings:', error);
+    return { ...DEFAULT_COMPRESSION_SETTINGS };
+  }
+}
+
+/**
+ * Set context compression settings in localStorage
+ *
+ * @param {Object} settings - Compression settings object
+ * @returns {boolean} Success status
+ */
+export function setCompressionSettings(settings) {
+  try {
+    const settingsJson = JSON.stringify(settings);
+    return setLocal(STORAGE_KEYS.CONTEXT_COMPRESSION, settingsJson);
+  } catch (error) {
+    console.error('Error storing compression settings:', error);
+    return false;
+  }
+}
+
+/**
+ * Update a single compression setting
+ *
+ * @param {string} key - Setting key (enabled, threshold)
+ * @param {any} value - Setting value
+ * @returns {boolean} Success status
+ */
+export function updateCompressionSetting(key, value) {
+  const settings = getCompressionSettings();
+  settings[key] = value;
+  return setCompressionSettings(settings);
 }

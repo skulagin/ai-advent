@@ -134,6 +134,33 @@
                     </div>
                 </div>
 
+                <!-- Context Management Section -->
+                <div class="sidebar-section">
+                    <div class="section-header">
+                        <h3><i class="fas fa-compress-alt"></i> Context Management</h3>
+                    </div>
+                    <div class="toggle-option">
+                        <label for="enable-compression" class="toggle-label">
+                            <span class="toggle-text">Enable Compression</span>
+                            <span class="toggle-help">Auto-summarize conversation to save tokens</span>
+                        </label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="enable-compression">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="param-group" id="compression-threshold-group">
+                        <div class="param-header">
+                            <label for="compression-threshold">Summary Threshold</label>
+                            <span class="param-value" id="compression-threshold-value">10</span>
+                        </div>
+                        <input type="range" id="compression-threshold" min="4" max="30" step="2" value="10">
+                        <div class="param-help">
+                            Number of messages before summarizing (preserves system prompt).
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Actions Section -->
                 <div class="sidebar-section sidebar-actions">
                     <button id="reset-settings" class="btn-reset" title="Reset all settings to defaults">

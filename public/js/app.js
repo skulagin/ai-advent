@@ -15,7 +15,9 @@ import {
   addToConversationHistory,
   clearConversationHistory,
   getAdvancedParams,
-  setAdvancedParams
+  setAdvancedParams,
+  getCompressionSettings,
+  setCompressionSettings
 } from './storage.js';
 import { debounce } from './utils.js';
 
@@ -24,7 +26,8 @@ import { debounce } from './utils.js';
  */
 const appState = {
   currentAbortController: null,
-  DEFAULT_SYSTEM_PROMPT: "You are a helpful AI assistant. Provide clear, concise, and accurate responses."
+  DEFAULT_SYSTEM_PROMPT: "You are a helpful AI assistant. Provide clear, concise, and accurate responses.",
+  isCompressing: false
 };
 
 /**
@@ -53,6 +56,9 @@ export async function init() {
 
   // Load token usage toggle state
   ui.loadShowTokenUsageToggle();
+
+  // Load compression settings
+  ui.loadCompressionSettings();
 
   // Focus input
   ui.focusInput();
@@ -133,6 +139,21 @@ function setupEventListeners() {
   // Token usage toggle
   if (elements.showTokenUsageToggle) {
     elements.showTokenUsageToggle.addEventListener('change', ui.saveShowTokenUsageToggle);
+  }
+
+  // Compression settings
+  if (elements.enableCompressionToggle) {
+    elements.enableCompressionToggle.addEventListener('change', () => {
+      ui.updateCompressionThresholdVisibility(elements.enableCompressionToggle.checked);
+      ui.saveCompressionSettings();
+    });
+  }
+
+  if (elements.compressionThresholdInput) {
+    elements.compressionThresholdInput.addEventListener('input', (e) => {
+      ui.updateCompressionThresholdDisplay(e.target.value);
+    });
+    elements.compressionThresholdInput.addEventListener('change', ui.saveCompressionSettings);
   }
 
   // Theme toggle
@@ -227,6 +248,9 @@ async function handleSendMessage() {
     // Add AI response to conversation history
     addToConversationHistory('assistant', accumulatedText);
 
+    // Check if we should compress the conversation (runs in background)
+    compressConversation();
+
   } catch (error) {
     if (error.name === 'AbortError') {
       ui.addSystemMessage('Request was cancelled.', 'info');
@@ -257,6 +281,95 @@ async function handleSendMessage() {
     ui.setInputDisabled(false);
     ui.focusInput();
     appState.currentAbortController = null;
+  }
+}
+
+/**
+ * Compress conversation history by summarizing older messages
+ * Preserves the system prompt and replaces n messages with a summary
+ */
+async function compressConversation() {
+  const compressionSettings = getCompressionSettings();
+
+  if (!compressionSettings.enabled || appState.isCompressing) {
+    return;
+  }
+
+  const history = getConversationHistory();
+  const threshold = compressionSettings.threshold;
+
+  // Only compress if we have enough messages (excluding any existing summaries)
+  const regularMessages = history.filter(msg => msg.role !== 'system');
+  if (regularMessages.length < threshold) {
+    return;
+  }
+
+  appState.isCompressing = true;
+  console.log(`Compressing conversation: ${regularMessages.length} messages exceed threshold of ${threshold}`);
+
+  try {
+    // Get messages to summarize (all but the last 2 to keep context)
+    const messagesToSummarize = regularMessages.slice(0, -2);
+    const messagesToKeep = regularMessages.slice(-2);
+
+    // Find existing summary if any
+    const existingSummary = history.find(msg => msg.role === 'system' && msg.content.startsWith('Previous Conversation Summary:'));
+
+    // Build context for summarization
+    let contextForSummary = '';
+    if (existingSummary) {
+      contextForSummary = existingSummary.content + '\n\n';
+    }
+    contextForSummary += messagesToSummarize.map(msg =>
+      `${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`
+    ).join('\n\n');
+
+    // Request summary from API
+    const summaryPrompt = [
+      {
+        role: 'user',
+        content: `Please summarize this conversation into a concise paragraph that captures the key points, decisions, and context. Be thorough but brief:\n\n${contextForSummary}`
+      }
+    ];
+
+    let summaryText = '';
+
+    await api.sendChatMessage(
+      summaryPrompt,
+      'You are a helpful assistant that creates concise conversation summaries. Summarize the key points, any decisions made, and important context in a single paragraph.',
+      null, // Use default model
+      { temperature: 0.3, topP: 1.0, topK: 0, maxTokens: 500 },
+      (chunk, fullText) => {
+        summaryText = fullText;
+      },
+      null, // No abort signal
+      null  // No usage callback
+    );
+
+    if (summaryText) {
+      // Build new conversation history with summary
+      const newHistory = [];
+
+      // Add summary as system message
+      newHistory.push({
+        role: 'system',
+        content: `Previous Conversation Summary: ${summaryText}`
+      });
+
+      // Add the kept messages
+      newHistory.push(...messagesToKeep);
+
+      // Save the compressed history
+      setConversationHistory(newHistory);
+
+      console.log(`Conversation compressed: ${history.length} -> ${newHistory.length} messages`);
+      ui.addSystemMessage(`Context compressed: ${messagesToSummarize.length} messages summarized to save tokens.`, 'info');
+    }
+  } catch (error) {
+    console.error('Error compressing conversation:', error);
+    // Don't show error to user - compression is a background feature
+  } finally {
+    appState.isCompressing = false;
   }
 }
 

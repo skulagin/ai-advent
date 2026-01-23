@@ -6,7 +6,7 @@
  */
 
 import { escapeHtml, formatTime, generateId, scrollToElement } from './utils.js';
-import { getTheme, setTheme, getSystemPrompt, setSystemPrompt, getAdvancedParams, setAdvancedParams, DEFAULT_ADVANCED_PARAMS, getShowTokenUsage, setShowTokenUsage } from './storage.js';
+import { getTheme, setTheme, getSystemPrompt, setSystemPrompt, getAdvancedParams, setAdvancedParams, DEFAULT_ADVANCED_PARAMS, getShowTokenUsage, setShowTokenUsage, getCompressionSettings, setCompressionSettings, DEFAULT_COMPRESSION_SETTINGS } from './storage.js';
 import { renderAIMessage } from './markdown.js';
 
 /**
@@ -64,6 +64,12 @@ export function initElements() {
 
     // Display options
     showTokenUsageToggle: document.getElementById('show-token-usage'),
+
+    // Context compression
+    enableCompressionToggle: document.getElementById('enable-compression'),
+    compressionThresholdInput: document.getElementById('compression-threshold'),
+    compressionThresholdValue: document.getElementById('compression-threshold-value'),
+    compressionThresholdGroup: document.getElementById('compression-threshold-group'),
 
     // Theme
     themeToggle: document.getElementById('theme-toggle'),
@@ -366,6 +372,9 @@ export function resetSettings() {
   elements.maxTokensInput.value = DEFAULT_ADVANCED_PARAMS.maxTokens;
   elements.maxTokensValue.textContent = DEFAULT_ADVANCED_PARAMS.maxTokens;
 
+  // Reset compression settings
+  resetCompressionSettings();
+
   addSystemMessage('Settings reset to defaults.', 'info');
 }
 
@@ -621,6 +630,95 @@ export function addTokenUsageToMessage(messageId, usage) {
   } else {
     messageContent.appendChild(tokenInfo);
   }
+}
+
+/**
+ * Load compression settings from storage to UI
+ */
+export function loadCompressionSettings() {
+  const settings = getCompressionSettings();
+
+  if (elements.enableCompressionToggle) {
+    elements.enableCompressionToggle.checked = settings.enabled;
+  }
+
+  if (elements.compressionThresholdInput) {
+    elements.compressionThresholdInput.value = settings.threshold;
+  }
+
+  if (elements.compressionThresholdValue) {
+    elements.compressionThresholdValue.textContent = settings.threshold;
+  }
+
+  // Update visibility of threshold group based on enabled state
+  updateCompressionThresholdVisibility(settings.enabled);
+}
+
+/**
+ * Save compression settings from UI to storage
+ */
+export function saveCompressionSettings() {
+  const settings = {
+    enabled: elements.enableCompressionToggle?.checked || false,
+    threshold: parseInt(elements.compressionThresholdInput?.value) || 10
+  };
+  setCompressionSettings(settings);
+}
+
+/**
+ * Update compression threshold display value
+ *
+ * @param {number} value - Threshold value
+ */
+export function updateCompressionThresholdDisplay(value) {
+  if (elements.compressionThresholdValue) {
+    elements.compressionThresholdValue.textContent = parseInt(value);
+  }
+}
+
+/**
+ * Update visibility of compression threshold group
+ *
+ * @param {boolean} enabled - Whether compression is enabled
+ */
+export function updateCompressionThresholdVisibility(enabled) {
+  if (elements.compressionThresholdGroup) {
+    elements.compressionThresholdGroup.style.opacity = enabled ? '1' : '0.5';
+    elements.compressionThresholdGroup.style.pointerEvents = enabled ? 'auto' : 'none';
+  }
+}
+
+/**
+ * Get current compression settings from UI
+ *
+ * @returns {Object} Compression settings
+ */
+export function getCompressionSettingsFromUI() {
+  return {
+    enabled: elements.enableCompressionToggle?.checked || false,
+    threshold: parseInt(elements.compressionThresholdInput?.value) || 10
+  };
+}
+
+/**
+ * Reset compression settings to defaults
+ */
+export function resetCompressionSettings() {
+  setCompressionSettings(DEFAULT_COMPRESSION_SETTINGS);
+
+  if (elements.enableCompressionToggle) {
+    elements.enableCompressionToggle.checked = DEFAULT_COMPRESSION_SETTINGS.enabled;
+  }
+
+  if (elements.compressionThresholdInput) {
+    elements.compressionThresholdInput.value = DEFAULT_COMPRESSION_SETTINGS.threshold;
+  }
+
+  if (elements.compressionThresholdValue) {
+    elements.compressionThresholdValue.textContent = DEFAULT_COMPRESSION_SETTINGS.threshold;
+  }
+
+  updateCompressionThresholdVisibility(DEFAULT_COMPRESSION_SETTINGS.enabled);
 }
 
 export { elements };
