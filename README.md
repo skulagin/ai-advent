@@ -110,7 +110,9 @@ docker compose build --no-cache && docker compose up -d
 
 ## Deployment
 
-### VPS Deployment (root@159.223.9.117)
+### VPS Deployment
+
+Configure your server IP in the deployment scripts (`setup-server.sh`, `update-deploy.sh`).
 
 **Initial Setup:**
 ```bash
@@ -138,10 +140,10 @@ This script will:
 ```bash
 # Transfer files
 rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.env' \
-  ./ root@159.223.9.117:/opt/simple-chatbot/
+  ./ root@YOUR_VPS_IP:/opt/simple-chatbot/
 
 # SSH and rebuild
-ssh root@159.223.9.117 "cd /opt/simple-chatbot && docker compose build --no-cache && docker compose up -d"
+ssh root@YOUR_VPS_IP "cd /opt/simple-chatbot && docker compose build --no-cache && docker compose up -d"
 ```
 
 ### Local Docker Deployment

@@ -157,3 +157,7 @@ data/
 *.db
 *.db-wal
 *.db-shm
+
+# Deployment scripts (contain server IPs)
+setup-server.sh
+update-deploy.sh
