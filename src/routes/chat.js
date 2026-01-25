@@ -46,11 +46,11 @@ async function generateSummary(messages, existingSummary = null) {
     messages: [
       {
         role: 'system',
-        content: 'You are a helpful assistant that creates concise conversation summaries. Summarize the key points, any decisions made, and important context in a single paragraph. Be thorough but brief.'
+        content: 'You are a helpful assistant that creates conversation summaries for context continuity. Include: 1) User preferences and requirements mentioned, 2) Key topics discussed, 3) Important decisions or conclusions, 4) Any ongoing tasks or requests. Write in third person (e.g., "The user prefers...", "The conversation covered...").'
       },
       {
         role: 'user',
-        content: `Please summarize this conversation into a concise paragraph that captures the key points, decisions, and context:\n\n${contextForSummary}`
+        content: `Summarize this conversation for future context. Focus on information that would help continue the conversation later:\n\n${contextForSummary}`
       }
     ],
     max_tokens: 500,
@@ -214,7 +214,12 @@ router.post('/', asyncHandler(async (req, res) => {
   if (isMemoryEnabled) {
     const contextSummary = getContextSummary(userId);
     if (contextSummary) {
-      const summaryPrefix = `[Previous Conversation Summary: ${contextSummary}]\n\n`;
+      const summaryPrefix = `IMPORTANT - Previous Conversation Context (you MUST use this information to maintain continuity):
+${contextSummary}
+
+Use the above context to provide relevant and continuous responses. Remember any preferences, topics, or decisions mentioned.
+
+`;
       enhancedSystemPrompt = summaryPrefix + enhancedSystemPrompt;
       console.log(`[Chat] Injected context summary (${contextSummary.length} chars)`);
     }
