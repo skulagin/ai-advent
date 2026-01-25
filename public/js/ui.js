@@ -6,7 +6,7 @@
  */
 
 import { escapeHtml, formatTime, generateId, scrollToElement } from './utils.js';
-import { getTheme, setTheme, getSystemPrompt, setSystemPrompt, getAdvancedParams, setAdvancedParams, DEFAULT_ADVANCED_PARAMS, getShowTokenUsage, setShowTokenUsage, getCompressionSettings, setCompressionSettings, DEFAULT_COMPRESSION_SETTINGS } from './storage.js';
+import { getTheme, setTheme, getSystemPrompt, setSystemPrompt, getAdvancedParams, setAdvancedParams, DEFAULT_ADVANCED_PARAMS, getShowTokenUsage, setShowTokenUsage, getCompressionSettings, setCompressionSettings, DEFAULT_COMPRESSION_SETTINGS, getLongTermMemorySettings, setLongTermMemorySettings, DEFAULT_MEMORY_SETTINGS } from './storage.js';
 import { renderAIMessage } from './markdown.js';
 
 /**
@@ -65,11 +65,15 @@ export function initElements() {
     // Display options
     showTokenUsageToggle: document.getElementById('show-token-usage'),
 
-    // Context compression
-    enableCompressionToggle: document.getElementById('enable-compression'),
-    compressionThresholdInput: document.getElementById('compression-threshold'),
-    compressionThresholdValue: document.getElementById('compression-threshold-value'),
-    compressionThresholdGroup: document.getElementById('compression-threshold-group'),
+    // Long-term memory
+    enableMemoryToggle: document.getElementById('enable-memory'),
+    memoryThresholdInput: document.getElementById('memory-threshold'),
+    memoryThresholdValue: document.getElementById('memory-threshold-value'),
+    memoryThresholdGroup: document.getElementById('memory-threshold-group'),
+    memoryMessageCount: document.getElementById('memory-message-count'),
+    memoryHasSummary: document.getElementById('memory-has-summary'),
+    clearMemoryButton: document.getElementById('clear-memory'),
+    memoryStats: document.getElementById('memory-stats'),
 
     // Theme
     themeToggle: document.getElementById('theme-toggle'),
@@ -719,6 +723,132 @@ export function resetCompressionSettings() {
   }
 
   updateCompressionThresholdVisibility(DEFAULT_COMPRESSION_SETTINGS.enabled);
+}
+
+/**
+ * Load memory settings to UI (from local cache)
+ *
+ * @param {Object} serverSettings - Settings from server (optional)
+ */
+export function loadMemorySettingsToUI(serverSettings = null) {
+  const settings = serverSettings || getLongTermMemorySettings();
+
+  if (elements.enableMemoryToggle) {
+    elements.enableMemoryToggle.checked = settings.isMemoryEnabled !== false;
+  }
+
+  if (elements.memoryThresholdInput) {
+    elements.memoryThresholdInput.value = settings.compressionThreshold || 10;
+  }
+
+  if (elements.memoryThresholdValue) {
+    elements.memoryThresholdValue.textContent = settings.compressionThreshold || 10;
+  }
+
+  // Update visibility of threshold group based on enabled state
+  updateMemoryThresholdVisibility(settings.isMemoryEnabled !== false);
+}
+
+/**
+ * Update memory threshold display value
+ *
+ * @param {number} value - Threshold value
+ */
+export function updateMemoryThresholdDisplay(value) {
+  if (elements.memoryThresholdValue) {
+    elements.memoryThresholdValue.textContent = parseInt(value);
+  }
+}
+
+/**
+ * Update visibility of memory threshold group
+ *
+ * @param {boolean} enabled - Whether memory is enabled
+ */
+export function updateMemoryThresholdVisibility(enabled) {
+  if (elements.memoryThresholdGroup) {
+    elements.memoryThresholdGroup.style.opacity = enabled ? '1' : '0.5';
+    elements.memoryThresholdGroup.style.pointerEvents = enabled ? 'auto' : 'none';
+  }
+
+  if (elements.memoryStats) {
+    elements.memoryStats.style.opacity = enabled ? '1' : '0.5';
+  }
+
+  if (elements.clearMemoryButton) {
+    elements.clearMemoryButton.disabled = !enabled;
+  }
+}
+
+/**
+ * Update memory stats display
+ *
+ * @param {Object} stats - Stats object with activeMessages and hasSummary
+ */
+export function updateMemoryStats(stats) {
+  if (elements.memoryMessageCount) {
+    elements.memoryMessageCount.textContent = stats?.activeMessages || 0;
+  }
+
+  if (elements.memoryHasSummary) {
+    elements.memoryHasSummary.textContent = stats?.hasSummary ? 'Yes' : 'No';
+  }
+}
+
+/**
+ * Get memory settings from UI
+ *
+ * @returns {Object} Memory settings
+ */
+export function getMemorySettingsFromUI() {
+  return {
+    isMemoryEnabled: elements.enableMemoryToggle?.checked !== false,
+    compressionThreshold: parseInt(elements.memoryThresholdInput?.value) || 10
+  };
+}
+
+/**
+ * Set clear memory button loading state
+ *
+ * @param {boolean} loading - Loading state
+ */
+export function setClearMemoryLoading(loading) {
+  if (elements.clearMemoryButton) {
+    if (loading) {
+      elements.clearMemoryButton.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Clearing...';
+      elements.clearMemoryButton.disabled = true;
+    } else {
+      elements.clearMemoryButton.innerHTML = '<i class="fas fa-trash-alt"></i> Clear Persistent History';
+      elements.clearMemoryButton.disabled = false;
+    }
+  }
+}
+
+/**
+ * Display restored messages from server in the chat
+ *
+ * @param {Array} messages - Array of message objects from server
+ * @param {string} contextSummary - Context summary if available
+ */
+export function displayRestoredMessages(messages, contextSummary = null) {
+  if (!messages || messages.length === 0) {
+    return;
+  }
+
+  // Add a system message indicating restored context
+  if (contextSummary) {
+    addSystemMessage('Previous conversation context restored.', 'info');
+  }
+
+  // Display each message
+  messages.forEach(msg => {
+    if (msg.role === 'user') {
+      addUserMessage(msg.content);
+    } else if (msg.role === 'assistant') {
+      const messageId = addAIMessagePlaceholder();
+      updateAIMessage(messageId, msg.content, true);
+    }
+  });
 }
 
 export { elements };

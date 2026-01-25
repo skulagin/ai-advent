@@ -1045,3 +1045,86 @@ textarea#message-input::placeholder {
   border-color: var(--color-warning);
   color: var(--color-warning);
 }
+
+/* === LONG-TERM MEMORY === */
+.memory-stats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  margin: var(--space-md) 0;
+}
+
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.stat-label {
+  color: var(--color-text-secondary);
+}
+
+.stat-value {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.btn-danger {
+  width: 100%;
+  background: transparent;
+  color: var(--color-error);
+  border: 1px solid var(--color-error);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all var(--transition-fast);
+  margin-top: var(--space-sm);
+}
+
+.btn-danger:hover {
+  background: var(--color-error);
+  color: white;
+}
+
+.btn-danger i {
+  font-size: 0.8rem;
+}
+
+.btn-danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Memory status indicator in header */
+.memory-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: var(--radius-xl);
+  font-size: 0.75rem;
+}
+
+.memory-indicator i {
+  font-size: 0.7rem;
+}
+
+.memory-indicator.active {
+  color: var(--color-success);
+}
+
+.memory-indicator.inactive {
+  color: var(--color-text-tertiary);
+}

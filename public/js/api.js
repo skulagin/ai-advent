@@ -13,7 +13,10 @@ const API = {
   MODELS: '/api/models',
   MODELS_POPULAR: '/api/models/popular',
   MODELS_FREE: '/api/models/free',
-  HEALTH: '/health'
+  HEALTH: '/health',
+  MEMORY_SETTINGS: '/api/memory/settings',
+  MEMORY_STATS: '/api/memory/stats',
+  MEMORY_HISTORY: '/api/memory/history'
 };
 
 /**
@@ -77,7 +80,8 @@ export async function sendChatMessage(messages, systemPrompt = null, model = nul
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(requestBody),
-    signal: signal
+    signal: signal,
+    credentials: 'include'
   });
 
   // Handle errors
@@ -316,6 +320,129 @@ export function groupModelsByProvider(models) {
   });
 
   return grouped;
+}
+
+/**
+ * Get memory settings from server
+ *
+ * @returns {Promise<Object>} Memory settings object
+ */
+export async function getMemorySettings() {
+  try {
+    const response = await fetch(API.MEMORY_SETTINGS, {
+      credentials: 'include'
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.data || null;
+  } catch (error) {
+    console.error('Error fetching memory settings:', error);
+    return null;
+  }
+}
+
+/**
+ * Update memory settings on server
+ *
+ * @param {Object} settings - Settings to update
+ * @param {boolean} settings.isMemoryEnabled - Enable/disable memory
+ * @param {number} settings.compressionThreshold - Compression threshold
+ * @returns {Promise<Object>} Updated settings object
+ */
+export async function updateMemorySettings(settings) {
+  try {
+    const response = await fetch(API.MEMORY_SETTINGS, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      credentials: 'include',
+      body: JSON.stringify(settings)
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.data || null;
+  } catch (error) {
+    console.error('Error updating memory settings:', error);
+    return null;
+  }
+}
+
+/**
+ * Get memory statistics from server
+ *
+ * @returns {Promise<Object>} Memory stats object
+ */
+export async function getMemoryStats() {
+  try {
+    const response = await fetch(API.MEMORY_STATS, {
+      credentials: 'include'
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.data || null;
+  } catch (error) {
+    console.error('Error fetching memory stats:', error);
+    return null;
+  }
+}
+
+/**
+ * Get conversation history from server
+ *
+ * @returns {Promise<Object>} History object with contextSummary and messages
+ */
+export async function getConversationHistoryFromServer() {
+  try {
+    const response = await fetch(API.MEMORY_HISTORY, {
+      credentials: 'include'
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.data || null;
+  } catch (error) {
+    console.error('Error fetching conversation history:', error);
+    return null;
+  }
+}
+
+/**
+ * Clear conversation history on server
+ *
+ * @returns {Promise<boolean>} Success status
+ */
+export async function clearServerHistory() {
+  try {
+    const response = await fetch(API.MEMORY_HISTORY, {
+      method: 'DELETE',
+      credentials: 'include'
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return true;
+  } catch (error) {
+    console.error('Error clearing server history:', error);
+    return false;
+  }
 }
 
 export { API };

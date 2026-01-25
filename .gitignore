@@ -151,3 +151,9 @@ docker-compose.override.yml
 
 # Achievements/test files
 achievements*.json
+
+# SQLite database
+data/
+*.db
+*.db-wal
+*.db-shm

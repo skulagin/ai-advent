@@ -12,15 +12,21 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const cookieParser = require('cookie-parser');
+const { v4: uuidv4 } = require('uuid');
 
 // Import middleware
 const { createLogger } = require('./src/middleware/logger');
 const { errorHandler, notFoundHandler } = require('./src/middleware/errorHandler');
 
+// Import database
+const { closeDatabase } = require('./src/utils/db');
+
 // Import routes
 const chatRoutes = require('./src/routes/chat');
 const modelsRoutes = require('./src/routes/models');
 const healthRoutes = require('./src/routes/health');
+const memoryRoutes = require('./src/routes/memory');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -35,10 +41,39 @@ if (!process.env.OPENROUTER_API_KEY) {
 // === MIDDLEWARE ===
 
 // CORS - Enable cross-origin requests
-app.use(cors());
+app.use(cors({
+  origin: true,
+  credentials: true
+}));
+
+// Cookie parsing
+app.use(cookieParser());
 
 // Body parsing - Parse JSON request bodies
 app.use(express.json());
+
+// Identity middleware - Assign unique user ID via cookie
+app.use((req, res, next) => {
+  const COOKIE_NAME = 'chatbot_user_id';
+  const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+
+  let userId = req.cookies[COOKIE_NAME];
+
+  if (!userId) {
+    userId = uuidv4();
+    res.cookie(COOKIE_NAME, userId, {
+      httpOnly: true,
+      secure: process.env.USE_HTTPS === 'true',
+      sameSite: 'lax',
+      maxAge: ONE_YEAR_MS
+    });
+    console.log(`[Identity] New user assigned: ${userId.substring(0, 8)}...`);
+  }
+
+  // Attach userId to request for use in routes
+  req.userId = userId;
+  next();
+});
 
 // Request logging - Log HTTP requests (skip in test environment)
 if (process.env.NODE_ENV !== 'test') {
@@ -53,6 +88,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 // API routes
 app.use('/api/chat', chatRoutes);
 app.use('/api/models', modelsRoutes);
+app.use('/api/memory', memoryRoutes);
 app.use('/health', healthRoutes);
 
 // Frontend route - Serve index.html for all other routes (SPA support)
@@ -92,6 +128,7 @@ const server = app.listen(port, () => {
 process.on('SIGTERM', () => {
   console.log('\n\x1b[33m[INFO]\x1b[0m SIGTERM signal received: closing HTTP server');
   server.close(() => {
+    closeDatabase();
     console.log('\x1b[32m[INFO]\x1b[0m HTTP server closed');
     process.exit(0);
   });
@@ -100,6 +137,7 @@ process.on('SIGTERM', () => {
 process.on('SIGINT', () => {
   console.log('\n\x1b[33m[INFO]\x1b[0m SIGINT signal received: closing HTTP server');
   server.close(() => {
+    closeDatabase();
     console.log('\x1b[32m[INFO]\x1b[0m HTTP server closed');
     process.exit(0);
   });

@@ -7,6 +7,14 @@ A modern chatbot web application powered by OpenRouter API, featuring token/cost
 ### Token & Cost Tracking
 Real-time display of tokens used and estimated USD cost for each AI response. Toggle visibility in the Settings sidebar. Supports both API-reported usage and intelligent estimation fallback.
 
+### Long-term Memory
+Persistent conversation history using SQLite with cookie-based user identification:
+- **Cross-session persistence**: Conversations survive browser restarts and device changes
+- **Automatic compression**: Older messages are summarized to save tokens while preserving context
+- **Configurable threshold**: Set when compression kicks in (default: 10 messages)
+- **User controls**: Toggle memory on/off, clear persistent history
+- **Privacy**: Each user gets a unique UUID stored in an httpOnly cookie
+
 ### Advanced Model Control
 Collapsible settings sidebar with full control over:
 - **System Prompt** - Customize AI behavior and personality
@@ -22,22 +30,23 @@ Curated list of 10 elite models sorted by intelligence/efficiency:
 
 | Rank | Model | Provider | Cost | Context |
 |------|-------|----------|------|---------|
-| 1 | Claude Opus 4.5 | Anthropic | $15.00/1M | 200K |
-| 2 | GPT-5.2 Pro | OpenAI | $10.00/1M | 128K |
-| 3 | Gemini 3 Pro | Google | $7.00/1M | 2M |
-| 4 | Claude Sonnet 4.5 | Anthropic | $3.00/1M | 200K |
+| 1 | Claude Opus 4 | Anthropic | $15.00/1M | 200K |
+| 2 | GPT-4o | OpenAI | $2.50/1M | 128K |
+| 3 | Gemini 2.5 Pro | Google | $1.25/1M | 1M |
+| 4 | Claude Sonnet 4 | Anthropic | $3.00/1M | 200K |
 | 5 | DeepSeek R1 | DeepSeek | $0.55/1M | 64K |
-| 6 | DeepSeek V3.2 | DeepSeek | $0.27/1M | 128K |
+| 6 | DeepSeek Chat | DeepSeek | $0.14/1M | 64K |
 | 7 | Llama 3.3 70B | Meta | **Free** | 128K |
-| 8 | MiMo-V2-Flash | Xiaomi | **Free** | 128K |
-| 9 | Devstral 2 2512 | Mistral | **Free** | 128K |
-| 10 | Gemini 2.5 Flash Lite | Google | **Free** | 1M |
+| 8 | DeepSeek R1 (Free) | DeepSeek | **Free** | 64K |
+| 9 | Mistral 7B Instruct | Mistral | **Free** | 32K |
+| 10 | Gemini 2.0 Flash | Google | **Free** | 1M |
 
 ### Docker Support
 Containerized deployment with:
 - Health checks and auto-restart
 - Non-root security user
-- Volume-mounted logs
+- Volume-mounted logs and SQLite database
+- Persistent data across container restarts
 - Easy VPS hosting
 
 ### Additional Features
@@ -46,6 +55,7 @@ Containerized deployment with:
 - Code block copy buttons
 - Mobile-responsive design
 - Chat export (JSON, MD, TXT)
+- Persistent settings via localStorage
 
 ## Installation
 
@@ -148,7 +158,7 @@ ssh root@159.223.9.117 "cd /opt/simple-chatbot && docker compose build --no-cach
 |----------|-------------|---------|
 | `OPENROUTER_API_KEY` | Your OpenRouter API key (required) | - |
 | `PORT` | Server port | `3000` |
-| `DEFAULT_MODEL` | Default AI model | `meta-llama/llama-3.3-70b-instruct:free` |
+| `DEFAULT_MODEL` | Default AI model | `google/gemini-2.0-flash-001` |
 | `NODE_ENV` | Environment | `production` |
 
 ## Project Structure
@@ -165,15 +175,20 @@ code-agent-app/
 ├── config/
 │   └── models.js             # 10 curated model definitions
 │
+├── data/
+│   └── chatbot.db            # SQLite database (auto-created)
+│
 ├── src/
 │   ├── routes/
-│   │   ├── chat.js           # POST /api/chat (streaming + token tracking)
+│   │   ├── chat.js           # POST /api/chat (streaming + memory)
 │   │   ├── models.js         # GET /api/models
+│   │   ├── memory.js         # Memory settings & history endpoints
 │   │   └── health.js         # GET /health
 │   ├── middleware/
 │   │   ├── logger.js         # Request logging
 │   │   └── errorHandler.js   # Error handling
 │   └── utils/
+│       ├── db.js             # SQLite database operations
 │       ├── tokenEstimator.js # Token counting & cost calculation
 │       └── systemPromptFormatter.js
 │
@@ -185,11 +200,11 @@ code-agent-app/
     │   ├── components.css    # Sidebar, toggles, token display
     │   └── responsive.css    # Mobile styles
     └── js/
-        ├── app.js            # Main controller
+        ├── app.js            # Main controller + context compression
         ├── api.js            # Backend communication + usage callback
         ├── ui.js             # DOM manipulation + token display
         ├── markdown.js       # Markdown rendering
-        ├── storage.js        # localStorage (theme, params, token toggle)
+        ├── storage.js        # localStorage (theme, params, compression settings)
         └── utils.js          # Helper functions
 ```
 
@@ -223,6 +238,43 @@ data: [DONE]
 ### GET `/api/models/popular`
 
 Returns the 10 curated models sorted by intelligence/efficiency.
+
+### GET `/api/memory/settings`
+
+Returns memory settings for the current user (identified by cookie).
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "userId": "uuid",
+    "isMemoryEnabled": true,
+    "compressionThreshold": 10,
+    "contextSummary": "Previous conversation summary..."
+  }
+}
+```
+
+### PATCH `/api/memory/settings`
+
+Update memory settings.
+
+**Request:**
+```json
+{
+  "isMemoryEnabled": true,
+  "compressionThreshold": 15
+}
+```
+
+### GET `/api/memory/history`
+
+Returns conversation history (context summary + recent messages).
+
+### DELETE `/api/memory/history`
+
+Clears all messages and summaries for the current user.
 
 ### GET `/health`
 

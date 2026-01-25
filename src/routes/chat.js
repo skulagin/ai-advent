@@ -3,7 +3,7 @@
  *
  * Handles chat completions with streaming responses from OpenRouter API
  * Supports advanced parameters: temperature, top_p, top_k, max_tokens
- * Includes token usage tracking and cost estimation
+ * Includes token usage tracking, cost estimation, and long-term memory
  */
 
 const express = require('express');
@@ -12,6 +12,123 @@ const { buildRequestBody, validateSystemPrompt } = require('../utils/systemPromp
 const { asyncHandler, validationError } = require('../middleware/errorHandler');
 const { estimateTokens, estimateMessagesTokens, calculateCost } = require('../utils/tokenEstimator');
 const { getModelById } = require('../../config/models');
+const {
+  getMemorySettings,
+  saveMessage,
+  getRecentMessages,
+  getMessageCount,
+  getAllActiveMessages,
+  archiveMessages,
+  deleteArchivedMessages,
+  saveContextSummary,
+  getContextSummary
+} = require('../utils/db');
+
+/**
+ * Generate a summary of messages using the AI model
+ *
+ * @param {Array} messages - Messages to summarize
+ * @param {string} existingSummary - Existing context summary to include
+ * @returns {Promise<string>} Summary text
+ */
+async function generateSummary(messages, existingSummary = null) {
+  // Build context for summarization
+  let contextForSummary = '';
+  if (existingSummary) {
+    contextForSummary = `Previous Summary: ${existingSummary}\n\n`;
+  }
+  contextForSummary += messages.map(msg =>
+    `${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`
+  ).join('\n\n');
+
+  const summaryRequest = {
+    model: process.env.DEFAULT_MODEL || 'google/gemini-2.0-flash-001',
+    messages: [
+      {
+        role: 'system',
+        content: 'You are a helpful assistant that creates concise conversation summaries. Summarize the key points, any decisions made, and important context in a single paragraph. Be thorough but brief.'
+      },
+      {
+        role: 'user',
+        content: `Please summarize this conversation into a concise paragraph that captures the key points, decisions, and context:\n\n${contextForSummary}`
+      }
+    ],
+    max_tokens: 500,
+    temperature: 0.3
+  };
+
+  try {
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'http://localhost:3000',
+        'X-Title': 'Simple Chatbot - Memory Compression'
+      },
+      body: JSON.stringify(summaryRequest)
+    });
+
+    if (!response.ok) {
+      console.error('[Chat] Summary generation failed:', response.status);
+      return null;
+    }
+
+    const data = await response.json();
+    return data.choices?.[0]?.message?.content || null;
+  } catch (error) {
+    console.error('[Chat] Error generating summary:', error);
+    return null;
+  }
+}
+
+/**
+ * Compress conversation by summarizing and archiving old messages
+ *
+ * @param {string} userId - User identifier
+ * @param {number} threshold - Message count threshold for compression
+ */
+async function compressConversation(userId, threshold) {
+  try {
+    const messageCount = getMessageCount(userId);
+
+    if (messageCount < threshold) {
+      return;
+    }
+
+    console.log(`[Chat] Compressing conversation for user ${userId.substring(0, 8)}... (${messageCount} messages)`);
+
+    const allMessages = getAllActiveMessages(userId);
+    const existingSummary = getContextSummary(userId);
+
+    // Keep the last 2 messages, summarize the rest
+    const messagesToSummarize = allMessages.slice(0, -2);
+    const messagesToKeep = allMessages.slice(-2);
+
+    if (messagesToSummarize.length < 2) {
+      return; // Not enough to summarize
+    }
+
+    // Generate summary
+    const summary = await generateSummary(messagesToSummarize, existingSummary);
+
+    if (summary) {
+      // Save the new summary
+      saveContextSummary(userId, summary);
+
+      // Archive the old messages
+      const idsToArchive = messagesToSummarize.map(m => m.id);
+      archiveMessages(idsToArchive);
+
+      // Delete archived messages to save space
+      const deleted = deleteArchivedMessages(userId);
+
+      console.log(`[Chat] Compressed: ${messagesToSummarize.length} messages summarized, ${deleted} archived messages deleted`);
+    }
+  } catch (error) {
+    console.error('[Chat] Error compressing conversation:', error);
+  }
+}
 
 /**
  * POST /api/chat
@@ -31,6 +148,7 @@ const { getModelById } = require('../../config/models');
  */
 router.post('/', asyncHandler(async (req, res) => {
   const { messages, model, systemPrompt, temperature, top_p, top_k, max_tokens } = req.body;
+  const userId = req.userId;
 
   // Validate required fields
   if (!messages || !Array.isArray(messages) || messages.length === 0) {
@@ -79,16 +197,31 @@ router.post('/', asyncHandler(async (req, res) => {
   // Get model metadata for pricing
   const modelMetadata = getModelById(aiModel);
 
+  // Get memory settings for this user
+  const memorySettings = getMemorySettings(userId);
+  const isMemoryEnabled = memorySettings.isMemoryEnabled;
+
   // Log request (sanitize for security)
   const lastMessage = messages[messages.length - 1];
   const messageSample = lastMessage.content.substring(0, 50);
-  console.log(`[Chat] Model: ${aiModel}, Messages: ${messages.length}, Last message: "${messageSample}${lastMessage.content.length > 50 ? '...' : ''}"`);
+  console.log(`[Chat] Model: ${aiModel}, Messages: ${messages.length}, Memory: ${isMemoryEnabled ? 'ON' : 'OFF'}, Last message: "${messageSample}${lastMessage.content.length > 50 ? '...' : ''}"`);
   if (systemPrompt) {
     console.log(`[Chat] Using custom system prompt (${systemPrompt.length} chars)`);
   }
 
+  // Build enhanced system prompt with context summary if memory is enabled
+  let enhancedSystemPrompt = systemPrompt || '';
+  if (isMemoryEnabled) {
+    const contextSummary = getContextSummary(userId);
+    if (contextSummary) {
+      const summaryPrefix = `[Previous Conversation Summary: ${contextSummary}]\n\n`;
+      enhancedSystemPrompt = summaryPrefix + enhancedSystemPrompt;
+      console.log(`[Chat] Injected context summary (${contextSummary.length} chars)`);
+    }
+  }
+
   // Build base request body for OpenRouter
-  const requestBody = buildRequestBody(messages, systemPrompt, aiModel);
+  const requestBody = buildRequestBody(messages, enhancedSystemPrompt || null, aiModel);
 
   // Add advanced parameters if provided
   if (temperature !== undefined) {
@@ -251,6 +384,28 @@ router.post('/', asyncHandler(async (req, res) => {
     // End response
     if (!res.writableEnded) {
       res.end();
+    }
+
+    // Save messages and handle compression if memory is enabled
+    if (isMemoryEnabled && totalContent) {
+      try {
+        // Save the user's last message
+        const userMessage = messages[messages.length - 1];
+        if (userMessage && userMessage.role === 'user') {
+          saveMessage(userId, 'user', userMessage.content);
+        }
+
+        // Save the assistant's response
+        saveMessage(userId, 'assistant', totalContent);
+
+        // Check if we need to compress (runs in background)
+        const threshold = memorySettings.compressionThreshold || 10;
+        setImmediate(() => {
+          compressConversation(userId, threshold);
+        });
+      } catch (saveError) {
+        console.error('[Chat] Error saving messages:', saveError);
+      }
     }
   }
 }));

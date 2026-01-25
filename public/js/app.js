@@ -16,8 +16,8 @@ import {
   clearConversationHistory,
   getAdvancedParams,
   setAdvancedParams,
-  getCompressionSettings,
-  setCompressionSettings
+  getLongTermMemorySettings,
+  setLongTermMemorySettings
 } from './storage.js';
 import { debounce } from './utils.js';
 
@@ -27,7 +27,7 @@ import { debounce } from './utils.js';
 const appState = {
   currentAbortController: null,
   DEFAULT_SYSTEM_PROMPT: "You are a helpful AI assistant. Provide clear, concise, and accurate responses.",
-  isCompressing: false
+  memorySettings: null
 };
 
 /**
@@ -57,8 +57,8 @@ export async function init() {
   // Load token usage toggle state
   ui.loadShowTokenUsageToggle();
 
-  // Load compression settings
-  ui.loadCompressionSettings();
+  // Load long-term memory settings and restore history
+  await initializeMemory();
 
   // Focus input
   ui.focusInput();
@@ -141,19 +141,20 @@ function setupEventListeners() {
     elements.showTokenUsageToggle.addEventListener('change', ui.saveShowTokenUsageToggle);
   }
 
-  // Compression settings
-  if (elements.enableCompressionToggle) {
-    elements.enableCompressionToggle.addEventListener('change', () => {
-      ui.updateCompressionThresholdVisibility(elements.enableCompressionToggle.checked);
-      ui.saveCompressionSettings();
-    });
+  // Long-term memory settings
+  if (elements.enableMemoryToggle) {
+    elements.enableMemoryToggle.addEventListener('change', handleMemoryToggle);
   }
 
-  if (elements.compressionThresholdInput) {
-    elements.compressionThresholdInput.addEventListener('input', (e) => {
-      ui.updateCompressionThresholdDisplay(e.target.value);
+  if (elements.memoryThresholdInput) {
+    elements.memoryThresholdInput.addEventListener('input', (e) => {
+      ui.updateMemoryThresholdDisplay(e.target.value);
     });
-    elements.compressionThresholdInput.addEventListener('change', ui.saveCompressionSettings);
+    elements.memoryThresholdInput.addEventListener('change', handleMemoryThresholdChange);
+  }
+
+  if (elements.clearMemoryButton) {
+    elements.clearMemoryButton.addEventListener('click', handleClearMemory);
   }
 
   // Theme toggle
@@ -245,11 +246,11 @@ async function handleSendMessage() {
       ui.addTokenUsageToMessage(aiMessageId, usageData);
     }
 
-    // Add AI response to conversation history
+    // Add AI response to conversation history (local session)
     addToConversationHistory('assistant', accumulatedText);
 
-    // Check if we should compress the conversation (runs in background)
-    compressConversation();
+    // Refresh memory stats in background
+    refreshMemoryStats();
 
   } catch (error) {
     if (error.name === 'AbortError') {
@@ -285,91 +286,141 @@ async function handleSendMessage() {
 }
 
 /**
- * Compress conversation history by summarizing older messages
- * Preserves the system prompt and replaces n messages with a summary
+ * Initialize long-term memory
+ * Loads settings from server and restores conversation history
  */
-async function compressConversation() {
-  const compressionSettings = getCompressionSettings();
-
-  if (!compressionSettings.enabled || appState.isCompressing) {
-    return;
-  }
-
-  const history = getConversationHistory();
-  const threshold = compressionSettings.threshold;
-
-  // Only compress if we have enough messages (excluding any existing summaries)
-  const regularMessages = history.filter(msg => msg.role !== 'system');
-  if (regularMessages.length < threshold) {
-    return;
-  }
-
-  appState.isCompressing = true;
-  console.log(`Compressing conversation: ${regularMessages.length} messages exceed threshold of ${threshold}`);
-
+async function initializeMemory() {
   try {
-    // Get messages to summarize (all but the last 2 to keep context)
-    const messagesToSummarize = regularMessages.slice(0, -2);
-    const messagesToKeep = regularMessages.slice(-2);
+    // Get memory settings from server
+    const settings = await api.getMemorySettings();
 
-    // Find existing summary if any
-    const existingSummary = history.find(msg => msg.role === 'system' && msg.content.startsWith('Previous Conversation Summary:'));
+    if (settings) {
+      appState.memorySettings = settings;
+      ui.loadMemorySettingsToUI(settings);
+      setLongTermMemorySettings(settings);
 
-    // Build context for summarization
-    let contextForSummary = '';
-    if (existingSummary) {
-      contextForSummary = existingSummary.content + '\n\n';
-    }
-    contextForSummary += messagesToSummarize.map(msg =>
-      `${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`
-    ).join('\n\n');
+      // If memory is enabled, restore conversation history
+      if (settings.isMemoryEnabled) {
+        const history = await api.getConversationHistoryFromServer();
 
-    // Request summary from API
-    const summaryPrompt = [
-      {
-        role: 'user',
-        content: `Please summarize this conversation into a concise paragraph that captures the key points, decisions, and context. Be thorough but brief:\n\n${contextForSummary}`
+        if (history && history.messages && history.messages.length > 0) {
+          ui.displayRestoredMessages(history.messages, history.contextSummary);
+
+          // Also populate local session storage
+          history.messages.forEach(msg => {
+            addToConversationHistory(msg.role, msg.content);
+          });
+
+          console.log(`Restored ${history.messages.length} messages from server`);
+        }
+
+        // Update memory stats
+        refreshMemoryStats();
       }
-    ];
-
-    let summaryText = '';
-
-    await api.sendChatMessage(
-      summaryPrompt,
-      'You are a helpful assistant that creates concise conversation summaries. Summarize the key points, any decisions made, and important context in a single paragraph.',
-      null, // Use default model
-      { temperature: 0.3, topP: 1.0, topK: 0, maxTokens: 500 },
-      (chunk, fullText) => {
-        summaryText = fullText;
-      },
-      null, // No abort signal
-      null  // No usage callback
-    );
-
-    if (summaryText) {
-      // Build new conversation history with summary
-      const newHistory = [];
-
-      // Add summary as system message
-      newHistory.push({
-        role: 'system',
-        content: `Previous Conversation Summary: ${summaryText}`
-      });
-
-      // Add the kept messages
-      newHistory.push(...messagesToKeep);
-
-      // Save the compressed history
-      setConversationHistory(newHistory);
-
-      console.log(`Conversation compressed: ${history.length} -> ${newHistory.length} messages`);
-      ui.addSystemMessage(`Context compressed: ${messagesToSummarize.length} messages summarized to save tokens.`, 'info');
+    } else {
+      // Fallback to local settings
+      ui.loadMemorySettingsToUI();
     }
   } catch (error) {
-    console.error('Error compressing conversation:', error);
-    // Don't show error to user - compression is a background feature
+    console.error('Error initializing memory:', error);
+    ui.loadMemorySettingsToUI();
+  }
+}
+
+/**
+ * Refresh memory stats from server
+ */
+async function refreshMemoryStats() {
+  try {
+    const stats = await api.getMemoryStats();
+    if (stats) {
+      ui.updateMemoryStats(stats);
+    }
+  } catch (error) {
+    console.error('Error refreshing memory stats:', error);
+  }
+}
+
+/**
+ * Handle memory toggle change
+ */
+async function handleMemoryToggle() {
+  const elements = ui.elements;
+  const enabled = elements.enableMemoryToggle?.checked !== false;
+
+  ui.updateMemoryThresholdVisibility(enabled);
+
+  try {
+    const result = await api.updateMemorySettings({ isMemoryEnabled: enabled });
+    if (result) {
+      appState.memorySettings = result;
+      setLongTermMemorySettings(result);
+      console.log(`Memory ${enabled ? 'enabled' : 'disabled'}`);
+
+      if (enabled) {
+        refreshMemoryStats();
+      }
+    }
+  } catch (error) {
+    console.error('Error updating memory settings:', error);
+    // Revert UI on error
+    if (elements.enableMemoryToggle) {
+      elements.enableMemoryToggle.checked = !enabled;
+    }
+    ui.updateMemoryThresholdVisibility(!enabled);
+  }
+}
+
+/**
+ * Handle memory threshold change
+ */
+async function handleMemoryThresholdChange() {
+  const elements = ui.elements;
+  const threshold = parseInt(elements.memoryThresholdInput?.value) || 10;
+
+  try {
+    const result = await api.updateMemorySettings({ compressionThreshold: threshold });
+    if (result) {
+      appState.memorySettings = result;
+      setLongTermMemorySettings(result);
+      console.log(`Compression threshold set to ${threshold}`);
+    }
+  } catch (error) {
+    console.error('Error updating compression threshold:', error);
+  }
+}
+
+/**
+ * Handle clear memory button
+ */
+async function handleClearMemory() {
+  if (!confirm('Are you sure you want to clear all persistent history? This cannot be undone.')) {
+    return;
+  }
+
+  ui.setClearMemoryLoading(true);
+
+  try {
+    const success = await api.clearServerHistory();
+
+    if (success) {
+      // Also clear local session
+      clearConversationHistory();
+      ui.clearAllMessages();
+
+      // Refresh stats
+      ui.updateMemoryStats({ activeMessages: 0, hasSummary: false });
+
+      ui.addSystemMessage('Persistent history cleared. Start a new conversation!', 'success');
+      console.log('Memory cleared successfully');
+    } else {
+      ui.addSystemMessage('Failed to clear history. Please try again.', 'error');
+    }
+  } catch (error) {
+    console.error('Error clearing memory:', error);
+    ui.addSystemMessage('Error clearing history. Please try again.', 'error');
   } finally {
-    appState.isCompressing = false;
+    ui.setClearMemoryLoading(false);
   }
 }
 

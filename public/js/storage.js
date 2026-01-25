@@ -15,7 +15,16 @@ export const STORAGE_KEYS = {
   CONVERSATION_HISTORY: 'chatbot-conversation-history',
   ADVANCED_PARAMS: 'chatbot-advanced-params',
   SHOW_TOKEN_USAGE: 'chatbot-show-token-usage',
-  CONTEXT_COMPRESSION: 'chatbot-context-compression'
+  CONTEXT_COMPRESSION: 'chatbot-context-compression',
+  LONG_TERM_MEMORY: 'chatbot-long-term-memory'
+};
+
+/**
+ * Default values for long-term memory settings (local cache)
+ */
+export const DEFAULT_MEMORY_SETTINGS = {
+  isMemoryEnabled: true,
+  compressionThreshold: 10
 };
 
 /**
@@ -392,4 +401,52 @@ export function updateCompressionSetting(key, value) {
   const settings = getCompressionSettings();
   settings[key] = value;
   return setCompressionSettings(settings);
+}
+
+/**
+ * Get long-term memory settings from localStorage (local cache)
+ *
+ * @returns {Object} Memory settings object
+ */
+export function getLongTermMemorySettings() {
+  try {
+    const settingsJson = getLocal(STORAGE_KEYS.LONG_TERM_MEMORY);
+    if (!settingsJson) {
+      return { ...DEFAULT_MEMORY_SETTINGS };
+    }
+    const parsed = JSON.parse(settingsJson);
+    return { ...DEFAULT_MEMORY_SETTINGS, ...parsed };
+  } catch (error) {
+    console.error('Error parsing long-term memory settings:', error);
+    return { ...DEFAULT_MEMORY_SETTINGS };
+  }
+}
+
+/**
+ * Set long-term memory settings in localStorage (local cache)
+ *
+ * @param {Object} settings - Memory settings object
+ * @returns {boolean} Success status
+ */
+export function setLongTermMemorySettings(settings) {
+  try {
+    const settingsJson = JSON.stringify(settings);
+    return setLocal(STORAGE_KEYS.LONG_TERM_MEMORY, settingsJson);
+  } catch (error) {
+    console.error('Error storing long-term memory settings:', error);
+    return false;
+  }
+}
+
+/**
+ * Update a single long-term memory setting
+ *
+ * @param {string} key - Setting key
+ * @param {any} value - Setting value
+ * @returns {boolean} Success status
+ */
+export function updateLongTermMemorySetting(key, value) {
+  const settings = getLongTermMemorySettings();
+  settings[key] = value;
+  return setLongTermMemorySettings(settings);
 }

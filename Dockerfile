@@ -7,6 +7,9 @@ FROM node:20-alpine
 # Set working directory
 WORKDIR /app
 
+# Install build dependencies for better-sqlite3
+RUN apk add --no-cache python3 make g++
+
 # Create non-root user for security
 RUN addgroup -g 1001 -S chatbot && \
     adduser -S -D -H -u 1001 -h /app -s /sbin/nologin -G chatbot chatbot
@@ -17,8 +20,11 @@ COPY package*.json ./
 # Install dependencies
 # Using fresh npm install to avoid npm ci bugs
 RUN rm -f package-lock.json && \
-    npm install express cors dotenv morgan --save && \
+    npm install express cors dotenv morgan better-sqlite3 cookie-parser uuid --save && \
     npm cache clean --force
+
+# Create data directory for SQLite database
+RUN mkdir -p /app/data
 
 # Copy application source
 COPY . .
@@ -26,8 +32,8 @@ COPY . .
 # Remove development files
 RUN rm -rf .git .env .env.* *.md
 
-# Set ownership to non-root user
-RUN chown -R chatbot:chatbot /app
+# Set ownership to non-root user (including data directory)
+RUN chown -R chatbot:chatbot /app /app/data
 
 # Switch to non-root user
 USER chatbot
