@@ -211,6 +211,8 @@ router.post('/', asyncHandler(async (req, res) => {
 
   // Build enhanced system prompt with context summary if memory is enabled
   let enhancedSystemPrompt = systemPrompt || '';
+  let messagesForApi = messages;
+
   if (isMemoryEnabled) {
     const contextSummary = getContextSummary(userId);
     if (contextSummary) {
@@ -223,10 +225,36 @@ Use the above context to provide relevant and continuous responses. Remember any
       enhancedSystemPrompt = summaryPrefix + enhancedSystemPrompt;
       console.log(`[Chat] Injected context summary (${contextSummary.length} chars)`);
     }
+
+    // Load recent messages from database and merge with incoming messages
+    const storedMessages = getRecentMessages(userId, 10);
+    if (storedMessages.length > 0) {
+      // Get the last message content from frontend to avoid duplicates
+      const lastFrontendMessage = messages[messages.length - 1];
+
+      // Check if stored messages already contain the latest frontend message
+      const lastStoredMessage = storedMessages[storedMessages.length - 1];
+      const isDuplicate = lastStoredMessage &&
+                          lastStoredMessage.role === lastFrontendMessage.role &&
+                          lastStoredMessage.content === lastFrontendMessage.content;
+
+      if (!isDuplicate && storedMessages.length > 0) {
+        // Merge: stored messages + new messages from frontend
+        // But only add frontend messages that aren't already in stored
+        const storedContents = new Set(storedMessages.map(m => m.role + ':' + m.content));
+        const newMessages = messages.filter(m => !storedContents.has(m.role + ':' + m.content));
+
+        messagesForApi = [
+          ...storedMessages.map(m => ({ role: m.role, content: m.content })),
+          ...newMessages
+        ];
+        console.log(`[Chat] Merged ${storedMessages.length} stored + ${newMessages.length} new messages`);
+      }
+    }
   }
 
   // Build base request body for OpenRouter
-  const requestBody = buildRequestBody(messages, enhancedSystemPrompt || null, aiModel);
+  const requestBody = buildRequestBody(messagesForApi, enhancedSystemPrompt || null, aiModel);
 
   // Add advanced parameters if provided
   if (temperature !== undefined) {
