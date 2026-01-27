@@ -17,7 +17,9 @@ import {
   getAdvancedParams,
   setAdvancedParams,
   getLongTermMemorySettings,
-  setLongTermMemorySettings
+  setLongTermMemorySettings,
+  getUseMcpTools,
+  setUseMcpTools
 } from './storage.js';
 import { debounce } from './utils.js';
 
@@ -59,6 +61,9 @@ export async function init() {
 
   // Load long-term memory settings and restore history
   await initializeMemory();
+
+  // Load MCP tools status
+  ui.updateMCPStatus();
 
   // Focus input
   ui.focusInput();
@@ -157,6 +162,22 @@ function setupEventListeners() {
     elements.clearMemoryButton.addEventListener('click', handleClearMemory);
   }
 
+  // MCP tools toggle
+  if (elements.useMcpToolsToggle) {
+    elements.useMcpToolsToggle.checked = getUseMcpTools();
+    elements.useMcpToolsToggle.addEventListener('change', () => {
+      setUseMcpTools(elements.useMcpToolsToggle.checked);
+      console.log(`MCP tools ${elements.useMcpToolsToggle.checked ? 'enabled' : 'disabled'}`);
+    });
+  }
+
+  // MCP refresh button
+  if (elements.mcpRefreshButton) {
+    elements.mcpRefreshButton.addEventListener('click', () => {
+      ui.updateMCPStatus();
+    });
+  }
+
   // Theme toggle
   elements.themeToggle.addEventListener('click', ui.toggleTheme);
 
@@ -213,6 +234,7 @@ async function handleSendMessage() {
     const systemPrompt = getSystemPrompt() || appState.DEFAULT_SYSTEM_PROMPT;
     const model = ui.getSelectedModel();
     const advancedParams = getAdvancedParams();
+    const useMcpTools = getUseMcpTools();
 
     // Get full conversation history
     const conversationHistory = getConversationHistory();
@@ -235,7 +257,8 @@ async function handleSendMessage() {
       (usage) => {
         // Store usage data for display after final render
         usageData = usage;
-      }
+      },
+      useMcpTools
     );
 
     // Final update with markdown rendering

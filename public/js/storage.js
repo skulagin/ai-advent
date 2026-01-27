@@ -16,7 +16,8 @@ export const STORAGE_KEYS = {
   ADVANCED_PARAMS: 'chatbot-advanced-params',
   SHOW_TOKEN_USAGE: 'chatbot-show-token-usage',
   CONTEXT_COMPRESSION: 'chatbot-context-compression',
-  LONG_TERM_MEMORY: 'chatbot-long-term-memory'
+  LONG_TERM_MEMORY: 'chatbot-long-term-memory',
+  USE_MCP_TOOLS: 'chatbot-use-mcp-tools'
 };
 
 /**
@@ -449,4 +450,24 @@ export function updateLongTermMemorySetting(key, value) {
   const settings = getLongTermMemorySettings();
   settings[key] = value;
   return setLongTermMemorySettings(settings);
+}
+
+/**
+ * Get MCP tools toggle state from localStorage
+ *
+ * @returns {boolean} Whether MCP tools are enabled
+ */
+export function getUseMcpTools() {
+  const value = getLocal(STORAGE_KEYS.USE_MCP_TOOLS, 'false');
+  return value === 'true';
+}
+
+/**
+ * Set MCP tools toggle state in localStorage
+ *
+ * @param {boolean} enabled - Whether to enable MCP tools
+ * @returns {boolean} Success status
+ */
+export function setUseMcpTools(enabled) {
+  return setLocal(STORAGE_KEYS.USE_MCP_TOOLS, enabled ? 'true' : 'false');
 }

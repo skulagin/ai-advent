@@ -49,6 +49,16 @@ Containerized deployment with:
 - Persistent data across container restarts
 - Easy VPS hosting
 
+### MCP Integrations (Model Context Protocol)
+Connect external tool servers to give the AI real-world capabilities:
+- **Tool discovery**: Automatically detects available tools from any MCP-compatible server
+- **Tool execution**: The AI can call tools (file operations, time queries, etc.) during conversations
+- **UI integration**: Settings sidebar shows connection status, tool list, and a refresh button
+- **Flexible transport**: Configurable StdioClientTransport for local MCP servers
+- **Toggle control**: Enable/disable MCP tools per session from the sidebar
+
+Supports any MCP server — filesystem, time, database, web search, and more.
+
 ### Additional Features
 - Light/Dark theme toggle
 - Markdown rendering with syntax highlighting
@@ -161,6 +171,8 @@ ssh root@YOUR_VPS_IP "cd /opt/simple-chatbot && docker compose build --no-cache 
 | `OPENROUTER_API_KEY` | Your OpenRouter API key (required) | - |
 | `PORT` | Server port | `3000` |
 | `DEFAULT_MODEL` | Default AI model | `google/gemini-2.0-flash-001` |
+| `MCP_SERVER_COMMAND` | MCP server executable (e.g. `npx`, `uvx`) | `mcp-server` |
+| `MCP_SERVER_ARGS` | Comma-separated args for the MCP server | - |
 | `NODE_ENV` | Environment | `production` |
 
 ## Project Structure
@@ -182,8 +194,9 @@ code-agent-app/
 │
 ├── src/
 │   ├── routes/
-│   │   ├── chat.js           # POST /api/chat (streaming + memory)
+│   │   ├── chat.js           # POST /api/chat (streaming + memory + MCP tools)
 │   │   ├── models.js         # GET /api/models
+│   │   ├── mcp.js            # GET /api/mcp/tools
 │   │   ├── memory.js         # Memory settings & history endpoints
 │   │   └── health.js         # GET /health
 │   ├── middleware/
@@ -191,6 +204,7 @@ code-agent-app/
 │   │   └── errorHandler.js   # Error handling
 │   └── utils/
 │       ├── db.js             # SQLite database operations
+│       ├── mcpClient.js      # MCP client & tool execution
 │       ├── tokenEstimator.js # Token counting & cost calculation
 │       └── systemPromptFormatter.js
 │
@@ -225,7 +239,8 @@ Send a message with streaming response and token tracking.
   "temperature": 0.7,
   "top_p": 1.0,
   "top_k": 0,
-  "max_tokens": 4096
+  "max_tokens": 4096,
+  "useMcpTools": true
 }
 ```
 
@@ -278,6 +293,20 @@ Returns conversation history (context summary + recent messages).
 
 Clears all messages and summaries for the current user.
 
+### GET `/api/mcp/tools`
+
+Returns the list of available tools from the connected MCP server.
+
+**Response:**
+```json
+{
+  "data": [
+    { "name": "read_file", "description": "Read a file's contents", "inputSchema": { ... } }
+  ],
+  "total": 14
+}
+```
+
 ### GET `/health`
 
 Health check endpoint for Docker/monitoring.
@@ -293,6 +322,7 @@ Health check endpoint for Docker/monitoring.
 ## Credits
 
 - [OpenRouter API](https://openrouter.ai) - Multi-model AI gateway
+- [Model Context Protocol](https://modelcontextprotocol.io) - Tool integration standard
 - [Express.js](https://expressjs.com) - Backend framework
 - [marked.js](https://marked.js.org) - Markdown parser
 - [DOMPurify](https://github.com/cure53/DOMPurify) - XSS sanitizer

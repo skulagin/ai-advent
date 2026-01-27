@@ -29,9 +29,10 @@ const API = {
  * @param {Function} onChunk - Callback for each chunk (chunk, fullText)
  * @param {AbortSignal} signal - Abort signal for cancellation
  * @param {Function} onUsage - Callback for usage data
+ * @param {boolean} useMcpTools - Whether to enable MCP tool use
  * @returns {Promise<string>} Complete response text
  */
-export async function sendChatMessage(messages, systemPrompt = null, model = null, advancedParams = {}, onChunk = null, signal = null, onUsage = null) {
+export async function sendChatMessage(messages, systemPrompt = null, model = null, advancedParams = {}, onChunk = null, signal = null, onUsage = null, useMcpTools = false) {
   // Validate input
   if (!messages || !Array.isArray(messages) || messages.length === 0) {
     throw new Error('Messages array is required and must not be empty');
@@ -71,6 +72,11 @@ export async function sendChatMessage(messages, systemPrompt = null, model = nul
     if (typeof advancedParams.maxTokens === 'number') {
       requestBody.max_tokens = advancedParams.maxTokens;
     }
+  }
+
+  // Add MCP tools flag
+  if (useMcpTools) {
+    requestBody.useMcpTools = true;
   }
 
   // Make request

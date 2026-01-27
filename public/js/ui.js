@@ -75,6 +75,14 @@ export function initElements() {
     clearMemoryButton: document.getElementById('clear-memory'),
     memoryStats: document.getElementById('memory-stats'),
 
+    // MCP Tools
+    useMcpToolsToggle: document.getElementById('use-mcp-tools'),
+    mcpStatusDot: document.getElementById('mcp-status-dot'),
+    mcpStatusText: document.getElementById('mcp-status-text'),
+    mcpRefreshButton: document.getElementById('mcp-refresh'),
+    mcpRefreshIcon: document.getElementById('mcp-refresh-icon'),
+    mcpToolsList: document.getElementById('mcp-tools-list'),
+
     // Theme
     themeToggle: document.getElementById('theme-toggle'),
     themeIcon: document.getElementById('theme-icon')
@@ -849,6 +857,63 @@ export function displayRestoredMessages(messages, contextSummary = null) {
       updateAIMessage(messageId, msg.content, true);
     }
   });
+}
+
+/**
+ * Fetch MCP tools and update the Connected Tools UI
+ */
+export async function updateMCPStatus() {
+  if (!elements.mcpStatusDot) return;
+
+  // Show loading state
+  elements.mcpRefreshButton?.classList.add('loading');
+  elements.mcpStatusText.textContent = 'Connecting...';
+  elements.mcpStatusDot.className = 'mcp-status-dot disconnected';
+
+  try {
+    const response = await fetch('/api/mcp/tools', { credentials: 'include' });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    const tools = data.data || [];
+
+    if (tools.length > 0) {
+      elements.mcpStatusDot.className = 'mcp-status-dot connected';
+      elements.mcpStatusText.textContent = 'Connected';
+
+      // Render tool list using DOMPurify for descriptions
+      let html = '';
+      tools.forEach(tool => {
+        const name = escapeHtml(tool.name || 'Unknown');
+        const rawDesc = tool.description || '';
+        // Sanitize description with DOMPurify (loaded globally)
+        const desc = typeof DOMPurify !== 'undefined'
+          ? DOMPurify.sanitize(rawDesc, { ALLOWED_TAGS: [] })
+          : escapeHtml(rawDesc);
+
+        html += `<div class="mcp-tool-item">
+          <div class="mcp-tool-name"><i class="fas fa-wrench"></i> ${name}</div>
+          ${desc ? `<div class="mcp-tool-desc">${desc}</div>` : ''}
+        </div>`;
+      });
+      html += `<div class="mcp-tools-count">${tools.length} tool${tools.length !== 1 ? 's' : ''} available</div>`;
+      elements.mcpToolsList.innerHTML = html;
+    } else {
+      elements.mcpStatusDot.className = 'mcp-status-dot disconnected';
+      elements.mcpStatusText.textContent = 'No Tools Available';
+      elements.mcpToolsList.innerHTML = '<div class="mcp-tools-empty">Server connected but no tools found.</div>';
+    }
+  } catch (error) {
+    console.error('[MCP] Failed to fetch tools:', error);
+    elements.mcpStatusDot.className = 'mcp-status-dot error';
+    elements.mcpStatusText.textContent = 'Disconnected';
+    elements.mcpToolsList.innerHTML = '<div class="mcp-tools-empty">Could not reach MCP server.</div>';
+  } finally {
+    elements.mcpRefreshButton?.classList.remove('loading');
+  }
 }
 
 export { elements };

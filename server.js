@@ -22,11 +22,15 @@ const { errorHandler, notFoundHandler } = require('./src/middleware/errorHandler
 // Import database
 const { closeDatabase } = require('./src/utils/db');
 
+// Import MCP client
+const { verifyConnection: verifyMcpConnection } = require('./src/utils/mcpClient');
+
 // Import routes
 const chatRoutes = require('./src/routes/chat');
 const modelsRoutes = require('./src/routes/models');
 const healthRoutes = require('./src/routes/health');
 const memoryRoutes = require('./src/routes/memory');
+const mcpRoutes = require('./src/routes/mcp');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -89,6 +93,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api/chat', chatRoutes);
 app.use('/api/models', modelsRoutes);
 app.use('/api/memory', memoryRoutes);
+app.use('/api/mcp', mcpRoutes);
 app.use('/health', healthRoutes);
 
 // Frontend route - Serve index.html for all other routes (SPA support)
@@ -122,6 +127,15 @@ const server = app.listen(port, () => {
   console.log(`Frontend:     \x1b[34mhttp://localhost:${port}\x1b[0m`);
   console.log(`Health:       \x1b[34mhttp://localhost:${port}/health\x1b[0m`);
   console.log('\x1b[36m%s\x1b[0m', '================================\n');
+
+  // Verify MCP server connectivity
+  verifyMcpConnection().then(reachable => {
+    if (reachable) {
+      console.log('\x1b[32m[MCP]\x1b[0m Default MCP server is reachable');
+    } else {
+      console.log('\x1b[33m[MCP]\x1b[0m Default MCP server is not reachable (configure MCP_SERVER_COMMAND)');
+    }
+  });
 });
 
 // Graceful shutdown

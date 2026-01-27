@@ -23,6 +23,11 @@ const {
   saveContextSummary,
   getContextSummary
 } = require('../utils/db');
+const {
+  createClient: createMcpClient,
+  convertToolsToOpenAIFormat,
+  executeTool
+} = require('../utils/mcpClient');
 
 /**
  * Generate a summary of messages using the AI model
@@ -147,7 +152,7 @@ async function compressConversation(userId, threshold) {
  * Response: Server-Sent Events (SSE) stream with usage data at the end
  */
 router.post('/', asyncHandler(async (req, res) => {
-  const { messages, model, systemPrompt, temperature, top_p, top_k, max_tokens } = req.body;
+  const { messages, model, systemPrompt, temperature, top_p, top_k, max_tokens, useMcpTools } = req.body;
   const userId = req.userId;
 
   // Validate required fields
@@ -284,6 +289,99 @@ Use the above context to provide relevant and continuous responses. Remember any
     'HTTP-Referer': req.headers.origin || req.headers.referer || 'http://localhost:3000',
     'X-Title': 'Simple Chatbot',
   };
+
+  // MCP tool-calling loop: resolve tool calls before streaming the final response
+  if (useMcpTools) {
+    let mcpClient;
+    try {
+      mcpClient = await createMcpClient();
+      const { tools: mcpTools } = await mcpClient.listTools();
+      const openaiTools = convertToolsToOpenAIFormat(mcpTools);
+
+      // Inject tool awareness into the system prompt so the model knows what's available
+      const toolNames = mcpTools.map(t => `- ${t.name}: ${t.description || ''}`).join('\n');
+      const toolSystemMsg = `\n\nYou have the following tools available via MCP. You can call them when needed and you should list them if the user asks what tools you have:\n${toolNames}`;
+      const systemIdx = requestBody.messages.findIndex(m => m.role === 'system');
+      if (systemIdx !== -1) {
+        requestBody.messages[systemIdx] = {
+          ...requestBody.messages[systemIdx],
+          content: requestBody.messages[systemIdx].content + toolSystemMsg
+        };
+      } else {
+        requestBody.messages.unshift({ role: 'system', content: toolSystemMsg.trim() });
+      }
+
+      // Non-streaming loop to resolve tool calls
+      const MAX_TOOL_ROUNDS = 5;
+      for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+        const toolRequestBody = { ...requestBody, stream: false, tools: openaiTools };
+
+        const toolResponse = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(toolRequestBody),
+        });
+
+        if (!toolResponse.ok) {
+          console.error(`[Chat/MCP] Tool round ${round + 1} API error: ${toolResponse.status}`);
+          break;
+        }
+
+        const toolData = await toolResponse.json();
+        const choice = toolData.choices?.[0];
+
+        if (!choice) break;
+
+        // Append the assistant message (may contain tool_calls)
+        requestBody.messages.push(choice.message);
+
+        if (choice.finish_reason !== 'tool_calls' || !choice.message.tool_calls?.length) {
+          // Model produced a final answer — remove it from messages so the
+          // streaming request generates a fresh response with the full context
+          requestBody.messages.pop();
+          break;
+        }
+
+        // Execute each tool call via MCP
+        console.log(`[Chat/MCP] Round ${round + 1}: executing ${choice.message.tool_calls.length} tool call(s)`);
+        for (const toolCall of choice.message.tool_calls) {
+          const fnName = toolCall.function.name;
+          let fnArgs;
+          try {
+            fnArgs = JSON.parse(toolCall.function.arguments);
+          } catch {
+            fnArgs = {};
+          }
+
+          console.log(`[Chat/MCP] Calling tool: ${fnName}`);
+          let toolResult;
+          try {
+            toolResult = await executeTool(mcpClient, fnName, fnArgs);
+          } catch (err) {
+            toolResult = `Error: ${err.message}`;
+            console.error(`[Chat/MCP] Tool error (${fnName}):`, err.message);
+          }
+
+          requestBody.messages.push({
+            role: 'tool',
+            tool_call_id: toolCall.id,
+            content: toolResult
+          });
+        }
+      }
+    } catch (mcpError) {
+      console.error('[Chat/MCP] MCP tool loop failed:', mcpError.message);
+      // Continue without tools — the model will respond normally
+    } finally {
+      if (mcpClient) {
+        try { await mcpClient.close(); } catch { /* ignore */ }
+      }
+    }
+
+    // Remove tools from the final streaming request so the model just responds
+    delete requestBody.tools;
+    requestBody.stream = true;
+  }
 
   // Make request to OpenRouter API
   const openRouterResponse = await fetch('https://openrouter.ai/api/v1/chat/completions', {
